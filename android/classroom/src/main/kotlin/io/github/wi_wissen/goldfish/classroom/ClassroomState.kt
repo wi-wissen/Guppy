@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.config.Versions
+
 /** What a teacher can switch for the room or for one device. */
 public sealed interface RoomSwitch {
     /** "Bildschirme gesperrt" */
@@ -91,6 +93,8 @@ public data class ClassroomDevice(
     val signOrder: Int? = null,
     /** Signed in to "Meine Dateien". */
     val user: String = "",
+    /** Empty for Goldfish OS. */
+    val versions: Versions = Versions.NONE,
     val picture: PictureState = PictureState.STARTING,
     val thumbnail: Thumbnail? = null,
     /** The device shows the teacher's screen. */

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.config.UpdateProgress
+import io.github.wi_wissen.goldfish.config.Versions
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -227,6 +230,9 @@ class PupilServiceTest {
         teacher.state("type", "state")
         assertTrue(service.setSign(Sign.QUESTION))
         teacher.state("sign", "question")
+        val versions = Versions("Guppy 0.1.0", UpdateProgress.LOADING, "13", LocalDate.parse("2026-01-05"), UpdateProgress.WAITING, LocalDate.parse("2026-12-30"), LocalDate.parse("2026-02-02"))
+        service.setVersions(versions)
+        assertEquals(versions, Versions.read(teacher.state("versions", versions.toMap())["versions"]))
         service.setUser("anna.k\n")
         assertEquals("anna.k", teacher.state("user", "anna.k")["user"])
         teacher.say("""{"cmd":"clear-sign"}""")

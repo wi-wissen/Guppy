@@ -2,6 +2,7 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import io.github.wi_wissen.goldfish.config.SchoolPublicKey
+import io.github.wi_wissen.goldfish.config.Versions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,6 +88,7 @@ public interface PupilDevice {
     /** Show a notice "Neustart in 60 Sekunden" (command of the school server); [reboot] follows by itself. */
     public fun notifyReboot(seconds: Int)
 
+    /** Of the app and of Android, which then restarts by itself. */
     public fun checkForUpdates()
 
     /** WebP of quality 60; the picture is already scaled. Called on a thread of its own. */
@@ -150,6 +152,7 @@ public class PupilService(
     private var announcer: Announcer? = null
     private val withheld = mutableSetOf<Feature>()
     private val gaps = linkedSetOf<Gap>()
+    private var versions = Versions.NONE
 
     private val mutableState = MutableStateFlow(PupilState())
     private val mutableShown = MutableStateFlow<ShownPicture?>(null)
@@ -376,6 +379,9 @@ public class PupilService(
     /** A block does not hold completely: every teacher sees a warning. */
     public fun setGap(gap: Gap, there: Boolean): Unit = change { if (there) gaps.add(gap) else gaps.remove(gap) }
 
+    /** Of this tablet, and what is waiting for it. */
+    public fun setVersions(now: Versions): Unit = change { (now != versions).also { versions = now } }
+
     /** Who is signed in to "Meine Dateien"; "" for the guest. */
     public fun setUser(name: String): Unit = change {
         val clean = cleanText(name, 64)
@@ -454,6 +460,7 @@ public class PupilService(
             "kiosk_addresses" to cleanAddresses(kiosk.addresses), "kiosk_set" to kiosk.set, "kiosk_home" to kiosk.home, "kiosk_offers" to config.kioskOffers.toMap(),
             "incomplete" to gaps.map { it.id },
         )
+        if (!versions.isEmpty) header["versions"] = versions.toMap()
         Message(header)
     }
 

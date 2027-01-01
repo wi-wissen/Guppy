@@ -8,6 +8,7 @@ import io.github.wi_wissen.goldfish.config.DesktopConfig
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.config.ServerConfig
+import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.config.Wallpaper
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,6 +25,8 @@ public data class Inventory(
     val serial: String = "",
     /** Of this app, for example "Guppy 0.1.0". */
     val version: String = "",
+    /** More about it, and about Android. A server that does not know the fields leaves them out. */
+    val versions: Versions = Versions.NONE,
     /** "stable" or "testing". */
     val updates: String = "",
     val macWireless: String = "",
@@ -229,6 +232,7 @@ public class ServerSync(
     }
 
     private fun report(inventory: Inventory): JsonObject = jsonOf(
+        *inventory.versions.toMap().toList().toTypedArray(),
         "device_id" to device.id,
         "name" to device.name,
         "room" to inventory.room,

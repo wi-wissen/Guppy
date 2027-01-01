@@ -383,7 +383,7 @@ class AdminActivity : ComponentActivity() {
             renamedNeedsKey = classroom != null && classroom.privateKey == null && !graph.server.isUsed,
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
             version = BuildConfig.VERSION_NAME,
-            androidVersion = Build.VERSION.RELEASE,
+            versions = graph.versions(),
             testingChannel = settings?.device?.updates == "testing",
             ssid = settings?.network?.wifi?.ssid.orEmpty(),
             wifiOpen = settings?.network?.wifi?.let { it.password == null } ?: false,
@@ -504,6 +504,10 @@ class AdminActivity : ComponentActivity() {
                 graph.updater.run()
                 graph.largeUpdater.run()
             }
+        }
+
+        override fun updateNow() {
+            if (may(AdminRight.ADMIN)) graph.updateNow()
         }
 
         override fun chooseApp() {

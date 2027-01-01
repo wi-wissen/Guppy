@@ -303,6 +303,7 @@ class TeacherActivity : ComponentActivity() {
             override fun clearSigns(names: Collection<String>?) = classroom.clearSigns(names)
             override fun reboot(names: Collection<String>?) = ask(names, Feature.REBOOT) { classroom.reboot(names) }
             override fun reset(names: Collection<String>?) = ask(names, Feature.RESET) { classroom.reset(names) }
+            override fun update(names: Collection<String>?) = background { classroom.update(names) }
             override fun powerOff(names: Collection<String>?) = background { classroom.powerOff(names) }
             override fun wake(names: Collection<String>?) = background { classroom.wake(names) }
             override fun askKioskIcons(names: Collection<String>?) = classroom.askKioskIcons(names)

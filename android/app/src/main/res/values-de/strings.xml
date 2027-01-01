@@ -83,7 +83,6 @@
     <string name="device_school_key">Schulschlüssel</string>
     <string name="device_school_key_missing">Nicht eingerichtet: keine classroom.json.</string>
     <string name="device_model">Modell</string>
-    <string name="device_version">Version</string>
     <string name="device_android">Android-Version</string>
     <string name="device_updates">Update-Kanal</string>
     <string name="channel_stable">Stabil</string>

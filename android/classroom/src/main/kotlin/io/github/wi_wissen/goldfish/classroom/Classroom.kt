@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.config.Versions
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -481,6 +482,7 @@ public class Classroom(
             }.distinctBy { it.packageName },
             sign = sign,
             user = cleanText(header["user"], 64),
+            versions = Versions.read(header["versions"]),
             picture = PictureState.of(header["picture"]) ?: PictureState.NONE,
             shown = ShowMode.of(header["shown"]),
         )
@@ -661,6 +663,12 @@ public class Classroom(
     }
 
     public fun reboot(names: Collection<String>? = null): List<String> = tell(names, Feature.REBOOT, "cmd" to "power", "action" to "reboot")
+
+    /** Of Guppy and Android, only where something is waiting: Android restarts the tablet by itself afterwards. */
+    public fun update(names: Collection<String>? = null): List<String> = ask(emptyList()) {
+        devices.values.filter { (names == null || it.name in names) && it.connected && it.data.versions.isWaiting }
+            .filter { it.tell("cmd" to "update") }.map { it.name }
+    }
 
     /** Goldfish OS only. */
     public fun powerOff(names: Collection<String>? = null): List<String> = tell(names, Feature.POWEROFF, "cmd" to "power", "action" to "poweroff")

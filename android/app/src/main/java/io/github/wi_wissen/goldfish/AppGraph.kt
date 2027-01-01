@@ -74,6 +74,7 @@ import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.controls.DeviceControls
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -119,11 +120,14 @@ import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
+import io.github.wi_wissen.goldfish.updates.AndroidUpdates
+import io.github.wi_wissen.goldfish.updates.SupportDates
 import io.github.wi_wissen.goldfish.webapp.SiteIcons
 import io.github.wi_wissen.goldfish.webapp.StartPage
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.webapp.WebAppWindows
 import java.io.File
+import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -134,6 +138,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -545,6 +550,46 @@ class AppGraph(
     internal suspend fun isAppInUse(): Boolean = power.isInteractive && !ownPages.isOneInFront() &&
         !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
     val nightlyLook = NightlyLook(context, state)
+
+    /** Updates of Android itself. */
+    val androidUpdates = AndroidUpdates(control, state, ::bootCount, SystemClock::elapsedRealtime, later = { ms, action -> scope.launch { delay(ms); action() } })
+    val supportDates = SupportDates(
+        { context.assets.open("android-support.json").use { it.readBytes().decodeToString() } },
+        File(context.createDeviceProtectedStorageContext().filesDir, "android-support.json"), HttpDownloads(), BuildConfig.UPDATE_BASE,
+    )
+
+    /** "Android wird aktualisiert" */
+    val updateNotice = MutableStateFlow(false)
+
+    /** What Guppy and Android are, and what is waiting for them. */
+    val versions: Flow<Versions> get() = combine(androidUpdates.update, updater.own) { _, _ -> versions() }.distinctUntilChanged()
+
+    fun versions(): Versions = androidUpdates.update.value.let { android ->
+        Versions(
+            "Guppy ${BuildConfig.VERSION_NAME}", updater.own.value, Build.VERSION.RELEASE, Versions.date(Build.VERSION.SECURITY_PATCH),
+            android.progress, android.waitingSince?.atZone(ZoneId.systemDefault())?.toLocalDate(), supportDates.endOf(Build.VERSION.SDK_INT),
+        )
+    }
+
+    /** Both, Guppy and Android, because somebody wants it now. */
+    fun updateNow() {
+        // First: a new version of this app ends this one.
+        if (androidUpdates.installNow(byPerson = true)) scope.launch {
+            updateNotice.value = true
+            delay(NOTICE_MS)
+            updateNotice.value = false
+        }
+        scope.launch { updater.run() }
+    }
+
+    /** Android has news about its updates: the school server hears of it, but not from all tablets at once. */
+    fun onAndroidUpdate() {
+        androidUpdates.look()
+        if (state.finished && server.isUsed) scope.launch {
+            delay(Random.nextLong(SERVER_WAIT_MS))
+            server.run()
+        }
+    }
     val firstReset = FirstReset(
         state,
         listed = { config.settings()?.android?.apps.orEmpty().map { it.packageName } - StandardApps.large },
@@ -573,6 +618,8 @@ class AppGraph(
 
     /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
     suspend fun lookForNews(): Boolean {
+        supportDates.refresh()
+        androidUpdates.look()
         server.run()
         updater.run()
         return updater.hasReached.also { largeUpdater.run() }
@@ -819,6 +866,7 @@ class AppGraph(
     private fun onTaken() {
         if (isNewDay()) reset.start()
         newDay.touched()
+        androidUpdates.touched()
     }
 
     /** Never under somebody's hands: only while the screen is off. */
@@ -891,6 +939,7 @@ class AppGraph(
             server.load()
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             nightlyLook.plan()
+            AndroidUpdates.plan(context)
             server.run()
             launch { firstReset.follow() }
             updater.runAtStart(immediately = afterSetup)
@@ -925,6 +974,7 @@ class AppGraph(
     fun applySettings() {
         val settings = config.settings() ?: return
         policies.apply(settings)
+        androidUpdates.apply()
         if (accounts.away.value) policies.setPupilRules(settings.device.role, away = true)
         overlays.refresh()
         BuildHooks.onUsbLocked(this)
@@ -998,6 +1048,7 @@ class AppGraph(
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
+            androidUpdates.apply()
             firstReset.begin()
             overlays.refresh()
             showHome()
@@ -1012,6 +1063,7 @@ class AppGraph(
             followPages()
             pupil.refresh()
             nightlyLook.plan()
+            AndroidUpdates.plan(context)
             server.run()
             applyNotifications()
             launch { firstReset.follow() }
@@ -1089,6 +1141,7 @@ class AppGraph(
         qrStore.clear()
         state.clear()
         nightlyLook.forget()
+        AndroidUpdates.forget(context)
         station.end()
         naming.value = false
         server.forget()
@@ -1253,6 +1306,7 @@ class AppGraph(
         private const val SWITCH_WAIT_MS = 8_000L
         private const val SERVICE_END_MS = 15_000L
         private const val SERVER_WAIT_MS = 60_000L
+        private const val NOTICE_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L
     }

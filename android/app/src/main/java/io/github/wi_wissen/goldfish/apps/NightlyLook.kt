@@ -15,6 +15,7 @@ import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.store.LocalState
+import io.github.wi_wissen.goldfish.updates.AndroidUpdates
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -69,7 +70,7 @@ class NightlyLook(private val context: Context, private val state: LocalState, p
      * back soon: whoever is still signed in at night is signed out by the reset of the new day, and it looks after that.
      */
     suspend fun run(id: Int, graph: AppGraph, search: suspend () -> Boolean = graph::lookForNews): Boolean {
-        val battery = context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val battery = battery()
         when {
             sinceLast() < RECENT_MS -> Unit
             isUsed(graph) -> return true
@@ -82,8 +83,10 @@ class NightlyLook(private val context: Context, private val state: LocalState, p
         return false
     }
 
+    fun battery(): Int = context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
     /** An open class counts as well, and somebody who has not signed out may have files that are not saved yet. */
-    private fun isUsed(graph: AppGraph) = context.getSystemService(PowerManager::class.java).isInteractive ||
+    fun isUsed(graph: AppGraph) = context.getSystemService(PowerManager::class.java).isInteractive ||
         graph.teacher.classroom.value != null || graph.files.session.value != null || graph.reset.status.value !is ResetState.Idle
 
     companion object {
@@ -108,7 +111,8 @@ class LookService : JobService() {
         running = graph.scope.launch {
             var again = false
             try {
-                again = graph.nightlyLook.run(params.jobId, graph)
+                if (params.jobId == AndroidUpdates.JOB) graph.androidUpdates.catchUp(graph.nightlyLook.isUsed(graph), graph.nightlyLook.battery())
+                else again = graph.nightlyLook.run(params.jobId, graph)
             } finally {
                 if (isActive) jobFinished(params, again) // otherwise Android has ended it
             }

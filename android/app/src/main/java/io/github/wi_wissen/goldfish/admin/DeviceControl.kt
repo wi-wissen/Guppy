@@ -154,6 +154,12 @@ interface DeviceControl {
     fun setUsbDebugging(active: Boolean)
     fun reboot()
 
+    /** Android installs its own updates at night, or [atOnce] whatever is waiting, and then restarts by itself. Null: as without Guppy. */
+    fun setSystemUpdates(atOnce: Boolean?)
+
+    /** Since when an update of Android is waiting, in milliseconds since 1970. Null: Android has not said that there is one. */
+    fun waitingSystemUpdate(): Long?
+
     /** Gives up being device owner. Everything set before must be undone first. */
     fun giveUpOwnership()
 }

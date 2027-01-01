@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="versions_title">Versionen</string>
+    <string name="version_android">Android %1$s</string>
+    <string name="version_none_waiting">Kein Update gemeldet</string>
+    <string name="version_current">Aktuell</string>
+    <string name="version_waiting">Ein Update wartet</string>
+    <string name="version_waiting_since">Ein Update wartet seit %1$s</string>
+    <string name="version_loading">Ein Update wird geladen</string>
+    <string name="version_installing">Ein Update wird installiert, danach startet das Gerät von selbst neu</string>
+    <string name="version_patch">Sicherheitsstand vom %1$s</string>
+    <string name="version_unsupported">Android %1$s bekommt seit %2$s keine Sicherheitsupdates mehr (nach endoflife.date).</string>
+    <string name="version_patch_old">Der Sicherheitsstand ist älter als sechs Monate.</string>
+    <string name="update_now">Jetzt aktualisieren</string>
+    <string name="update_all">Alle aktualisieren</string>
+    <string name="update_hint">Guppy und Android. Sonst geschieht es nachts von selbst.</string>
+    <string name="ask_update">%1$s aktualisieren?</string>
+    <string name="ask_update_text">Wartet ein Android-Update, startet das Gerät danach von selbst neu und ist einige Minuten nicht zu benutzen. Was nicht gespeichert ist, geht verloren.</string>
+    <string name="update_notice">Android wird aktualisiert. Das Gerät startet danach von selbst neu.</string>
+</resources>

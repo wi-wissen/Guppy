@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.apps
 import android.util.Log
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AppSource
+import io.github.wi_wissen.goldfish.config.UpdateProgress
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,10 @@ class AppUpdater(
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
+    private val ownProgress = MutableStateFlow<UpdateProgress?>(null)
+
+    /** Of this app itself. Null: nobody has looked yet. */
+    val own: StateFlow<UpdateProgress?> = ownProgress.asStateFlow()
     private val single = Mutex()
     private val etags = File(cache, "etags.json")
 
@@ -221,12 +226,20 @@ class AppUpdater(
             return AppResult.DAMAGED
         }
         val version = root.optLong("version_code")
-        if (version <= ownVersion) return AppResult.CURRENT
+        if (version <= ownVersion) {
+            ownProgress.value = UpdateProgress.CURRENT
+            return AppResult.CURRENT
+        }
         val url = root.optString("url")
         val hash = root.optString("sha256").lowercase()
         if (!url.startsWith("https://") || hash.length != 64) return AppResult.DAMAGED
         val installed = packages.installed(ownPackage)
-        return loadAndInstall(ownPackage, url, null, installed, null, hash).first
+        ownProgress.value = UpdateProgress.LOADING
+        try {
+            return loadAndInstall(ownPackage, url, null, installed, null, hash).first
+        } finally {
+            ownProgress.value = UpdateProgress.WAITING // whoever gets here is still the old one
+        }
     }
 
     private suspend fun loadAndInstall(

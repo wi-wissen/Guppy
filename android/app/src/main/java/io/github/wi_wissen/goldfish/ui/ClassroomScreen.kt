@@ -130,6 +130,9 @@ interface ClassroomActions {
     fun clearSigns(names: Collection<String>?) = Unit
     fun reboot(names: Collection<String>?) = Unit
     fun reset(names: Collection<String>?) = Unit
+
+    /** Only where something is waiting. */
+    fun update(names: Collection<String>?) = Unit
     fun powerOff(names: Collection<String>?) = Unit
     fun wake(names: Collection<String>?) = Unit
     fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int) = Unit
@@ -138,9 +141,11 @@ interface ClassroomActions {
     fun askKioskIcons(names: Collection<String>?) = Unit
 }
 
-private enum class Question(val title: Int, val text: Int, val button: Int, val feature: Feature) {
+private enum class Question(val title: Int, val text: Int, val button: Int, val feature: Feature?) {
     REBOOT(R.string.ask_reboot, R.string.ask_unsaved, R.string.management_reboot, Feature.REBOOT),
     RESET(R.string.ask_reset, R.string.ask_reset_text, R.string.start_reset, Feature.RESET),
+    /** Offered where an update is waiting. */
+    UPDATE(R.string.ask_update, R.string.ask_update_text, R.string.update_now, null),
     POWER_OFF(R.string.ask_poweroff, R.string.ask_unsaved, R.string.poweroff, Feature.POWEROFF),
 }
 
@@ -215,6 +220,7 @@ fun ClassroomScreen(
     var asked by remember { mutableStateOf<Asked?>(null) }
     var kiosk by remember { mutableStateOf<KioskFor?>(null) }
     var webfilter by rememberSaveable { mutableStateOf(false) }
+    var versionsOf by rememberSaveable { mutableStateOf<String?>(null) }
     var sheet by rememberSaveable { mutableStateOf(false) }
     // Several tiles at once, by a long press as everywhere on Android. Only the teacher ends this: if it ended by itself,
     // the next touch in the panel would reach the whole room.
@@ -267,6 +273,7 @@ fun ClassroomScreen(
                         items(state.devices, key = { it.name }) { device ->
                             DeviceTile(
                                 device, if (covered) null else pictureOf(device), covered, actions, { asked = Asked(it, listOf(device.name)) }, { kiosk = KioskFor(listOf(device.name)) },
+                                versions = { versionsOf = device.name },
                                 chosen = chosen?.let { device in it },
                             ) { marked = if (device.name in marked) marked - device.name else marked + device.name }
                         }
@@ -292,6 +299,17 @@ fun ClassroomScreen(
         }
     }
     asked?.let { AskDialog(it, actions) { asked = null } }
+    state.devices.find { it.name == versionsOf }?.let { device ->
+        AlertDialog(
+            onDismissRequest = { versionsOf = null },
+            title = { Text(device.name) },
+            text = { VersionLines(device.versions) },
+            confirmButton = {
+                if (device.versions.isWaiting && device.connection == Connection.CONNECTED) Button({ versionsOf = null; asked = Asked(Question.UPDATE, listOf(device.name)) }) { Text(stringResource(R.string.update_now)) }
+            },
+            dismissButton = { TextButton({ versionsOf = null }) { Text(stringResource(R.string.close)) } },
+        )
+    }
     kiosk?.let { target ->
         val devices = state.devices.filter { target.names == null || it.name in target.names }
         LaunchedEffect(target) { actions.askKioskIcons(target.names) }
@@ -353,6 +371,7 @@ private fun DeviceTile(
     actions: ClassroomActions,
     ask: (Question) -> Unit,
     kiosk: () -> Unit,
+    versions: () -> Unit,
     /** Null: nobody is choosing. */
     chosen: Boolean?,
     choose: () -> Unit,
@@ -439,14 +458,14 @@ private fun DeviceTile(
                     Icon(Icons.Filled.Warning, device.gaps.text(), Modifier.padding(end = 4.dp).size(20.dp), tint = MaterialTheme.colorScheme.error)
                 }
                 if (device.locked) Icon(Icons.Filled.Lock, stringResource(R.string.device_locked), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
-                if (chosen == null) DeviceMenu(device, actions, ask, kiosk, choose) else Box(Modifier.size(48.dp))
+                if (chosen == null) DeviceMenu(device, actions, ask, kiosk, choose, versions) else Box(Modifier.size(48.dp))
             }
         }
     }
 }
 
 @Composable
-private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: (Question) -> Unit, kiosk: () -> Unit, choose: () -> Unit) {
+private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: (Question) -> Unit, kiosk: () -> Unit, choose: () -> Unit, versions: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val connected = device.connection == Connection.CONNECTED
     val one = listOf(device.name)
@@ -476,7 +495,8 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
                     if (device.kiosk.isEmpty) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, Restriction.NONE, 1) }
                 }
                 if (device.sign != null) item(R.string.sign_clear) { actions.clearSigns(one) }
-                Question.entries.filter { it.feature in device.features }.forEach { question -> item(question.button) { ask(question) } }
+                if (!device.versions.isEmpty) item(R.string.versions_title, action = versions)
+                Question.entries.filter { if (it == Question.UPDATE) device.versions.isWaiting else it.feature in device.features }.forEach { question -> item(question.button) { ask(question) } }
             }
             if (device.canWake) item(R.string.wake) { actions.wake(one) }
             item(R.string.choose, action = choose)
@@ -561,6 +581,7 @@ private fun ColumnScope.Panel(
         fun text(all: Int, some: Int) = if (chosen == null) all else some
         if (devices.any { it.canWake }) PanelButton(text(R.string.wake_all, R.string.wake)) { actions.wake(names) }
         PanelButton(text(R.string.reboot_all, R.string.management_reboot), enabled = Feature.REBOOT in offered) { ask(Question.REBOOT) }
+        if (there.any { it.versions.isWaiting }) PanelButton(text(R.string.update_all, R.string.update_now)) { ask(Question.UPDATE) }
         if (Feature.RESET in offered) PanelButton(text(R.string.reset_all, R.string.start_reset)) { ask(Question.RESET) }
         if (Feature.KIOSK in offered) PanelButton(text(R.string.kiosk_all, R.string.kiosk_one), onClick = kiosk)
         if (devices.any { !it.kiosk.isEmpty }) PanelButton(R.string.kiosk_end) { actions.kiosk(names, Restriction.NONE, 1) }
@@ -606,6 +627,7 @@ private fun AskDialog(asked: Asked, actions: ClassroomActions, close: () -> Unit
                 when (asked.question) {
                     Question.REBOOT -> actions.reboot(names)
                     Question.RESET -> actions.reset(names)
+                    Question.UPDATE -> actions.update(names)
                     Question.POWER_OFF -> actions.powerOff(names)
                 }
                 close()
