@@ -93,7 +93,6 @@ fun NoUninvitedKeyboard() {
             delay(ASK_MS) // whoever has just touched a field is in it by then
             // A dialog has a window and a keyboard of its own.
             if (!view.hasWindowFocus() || view.rootView.findFocus()?.onCheckIsTextEditor() == true) continue
-            android.util.Log.i("Guppy", "waker uninvited")
             view.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
             keyboard?.hideSoftInputFromWindow(view.windowToken, 0)
         }

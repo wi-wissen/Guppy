@@ -239,11 +239,18 @@ Known problems:
 - 2027-01-01: if the Keystore of Android fails for a moment, Guppy tries again before it makes a new key for the classroom; the certificate would not fit that one.
 - 2027-01-01, open: once in 18 starts of the "Brave" test on Android 11 a tablet refused the teacher for a minute (run 53072332910). Cause not known; the
   test now keeps the log of the tablet.
-- 2027-01-01, open, all on a slow emulator and seen once each in run 53072332910: the keyboard that a reset wakes behind its cover came late, after a
-  restart, and lay over the button "Done" of the QR setup (Android 11); the app stood still for five seconds while it waited for the
-  emulator to draw (Android 16).
+- 2027-01-01, open: on a slow emulator with Android 16 the app stood still for five seconds while it waited for the emulator to draw (once, run 53072332910).
+- 2027-01-01: on a slow tablet with Android 11 the keyboard that a reset wakes behind its cover could come back seconds later and lie over the
+  button "Done" of the QR setup: a late answer renews the wish that Android's window remembers (recorded: `ImeInsetsSourceConsumer.requestShow`). The
+  start screen now closes a keyboard when nobody is in a text field. On busy emulators it stayed open in 4 of 90 restarts before, and in 0 of 180 since;
+  4 times it came and was closed.
 - 2027-01-01: on Android 11 two letters typed after the start of a recording arrived in the wrong order in 2 of 11 runs of "lessons". The log shows
   that asking for the recording puts Google's keyboard to sleep and the next letter wakes it, before this work too; the test had sent six letters
   within a few milliseconds, which is the likely cause. It now types one after the other. Not seen on a real tablet.
 - 2027-01-01: when LocalSend needs more than seven seconds to start, as once on the emulator with Android 16, the 15 seconds for its name run
   out. It then opens with the name it made up and gets the right one the next time it is opened. So decided in [LOCALSEND.md](LOCALSEND.md).
+- 2027-01-01: when Guppy updates itself on Android 16, Android can start its start screen in the moment in which it deletes the old file of the app.
+  That start fails inside Android, before any code of Guppy runs, and "the app has not crashed" in "setups" is red (run 53117358619, one of three). The
+  new version ran 0.4 seconds later, with everything in place. Nothing to change in Guppy; the test stays as strict as it is.
+- 2027-01-01: Google's YouTube app can hand a link on to Brave seconds after it has opened it itself. In the test "standard apps" the greeting of Brave then
+  lay over the start screen and the music part was red (run 53125212015, Android 11). The test now ends YouTube before it goes on.

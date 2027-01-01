@@ -49,6 +49,7 @@ env:
   GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
 
 jobs:
+  # The emulators wait for this job only, not for the tests of the next one.
   app:
     name: App for the emulators
     runs-on: ubuntu-24.04
@@ -87,38 +88,72 @@ jobs:
           path: ${{ runner.temp }}/apk
           retention-days: 7
 
-  brave:
-    name: ${{ matrix.test == 'brave' && 'Brave' || 'Standard apps' }} (run ${{ matrix.try }} ${{ matrix.busy }})
+  # android/e2e/part.sh on an emulator without Google accounts, as a real device owner: run.sh in two parts, then apps.py,
+  # qr.sh and school.py, side by side. Each starts with a cold start of a fresh Android. The scripts find the emulator
+  # with adb and get:
+  #   GUPPY_APK, GUPPY_APK_NEXT  the shrunk app and its update (same signature, higher version code)
+  #   GUPPY_API                  30 or 36
+  #   GUPPY_OUT                  a directory for logs and screenshots, kept as an artifact
+  emulator:
+    name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: app
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        test: [qr]
         api: [30]
-        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
-        busy: [3, 6]
+        test: [school, music]
+        try: [1, 2, 3]
+        exclude: [{test: music, try: 3}]
     env:
+      GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
-      BUSY: ${{ matrix.busy }}
       GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
       GUPPY_OUT: ${{ github.workspace }}/e2e-out
+      GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: wi-wissen/goldfish-os
+          ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43 # main
+          path: goldfish-os
+          sparse-checkout: |
+            server
+            classroom
+            system/usr/lib/goldfish
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: apk-e2e
           path: apk
+      - name: Install Samba for the drives of the school server
+        if: matrix.test == 'school'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy samba
+          sudo systemctl stop smbd nmbd || true
+      # For web/emulator/rights.test.ts, which goes on with the tablet that qr.sh has set up.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.test == 'school'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        if: matrix.test == 'school'
+        working-directory: web
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
       - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -132,15 +167,15 @@ jobs:
           disk-size: 12G
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: ./android/e2e/apps.py; ./android/e2e/qr.sh
+          # Once with animations, as on a real tablet: Android shows some of its windows only then.
+          disable-animations: ${{ matrix.try != 3 }}
+          # Each line runs in a shell of its own. The last test goes on with the tablet that qr.sh has set up.
+          script: ${{ matrix.test == 'school' && './android/e2e/qr.sh; ./android/e2e/school.py' || './android/e2e/standard_apps.py' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: brave-${{ matrix.try }}-${{ matrix.busy }}
+          name: emulator-${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
 
-  # The runner finds the tablet as a teacher's computer would: they share a network that lets multicast through,
-  # which the emulator's own does not. Nothing in the test is told an address.

@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import shlex
+import socket
 import ssl
 import subprocess
 import sys
@@ -133,7 +134,13 @@ read only = yes
     subprocess.run(["sudo", "smbpasswd", "-c", str(own / "smb.conf"), "-s", "-a", "guppye2e"], input=f"{password}\n{password}\n".encode(),
                    stdout=subprocess.DEVNULL, check=True)
     subprocess.run(["sudo", "smbd", "-D", "-s", str(own / "smb.conf")], check=True)
-    return own
+    for _ in range(300):  # it goes to the background before it answers
+        try:
+            socket.create_connection(("127.0.0.1", 445), 1).close()
+            return own
+        except OSError:
+            time.sleep(0.1)
+    raise SystemExit(f"the file server does not answer: {own}")
 
 
 key = work / "school"
@@ -152,7 +159,13 @@ drive = samba(teacher["username"], teacher["password"])
 def stop_samba(of=None):
     pid = (of or drive) / "pid/smbd.pid"
     if pid.exists():
-        subprocess.run(["sudo", "kill", pid.read_text().strip()], check=False)
+        number = pid.read_text().strip()
+        subprocess.run(["sudo", "kill", number], check=False)
+        for _ in range(300):  # or the next one finds its port taken
+            if subprocess.run(["ps", "-o", "stat=", "-p", number], capture_output=True, text=True, check=False).stdout.strip()[:1] in ("", "Z"):
+                return
+            time.sleep(0.1)
+        raise SystemExit("the file server does not end")
 
 
 # --- The page for the choice of a projector (docs/MIRACAST.md)

@@ -206,24 +206,80 @@ restart() {
     reconnect locked_since_start 60
 }
 booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
-sh_ settings put global hidden_api_policy 1
-busy=()
-for _ in $(seq "$BUSY"); do yes > /dev/null & busy+=($!); done
-echo "busy: $BUSY"
-for look in 1 2 3 4 5; do
-    restart
-    if until_ 180 reset_done; then ok "$look: the reset ran"; else bad "$look: the reset ran" "$(state)"; fi
-    for second in 1 2 3 4 5 6 7 8 9 10; do
-        if keyboard; then
-            bad "$look: no keyboard ($second)"
-            sh_ dumpsys input_method > "$OUT/ime-$look-$second.txt"; shot "ime-$look-$second"
-            sh_ dumpsys window windows > "$OUT/win-$look-$second.txt"
-            sh_ "dumpsys input_method | grep -E 'mShowRequested|mInputShown|mImeWindowVis'"
-        fi
-        sleep 2
-    done
-    timeout 120 adb logcat -d > "$OUT/log-$look.txt" 2>/dev/null
-    grep "waker\|emptied keyboard" "$OUT/log-$look.txt" | tail -60
-done
-kill "${busy[@]}"
-complete=1
+restart
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+if until_ 40 named; then ok "and after a restart"; else bad "and after a restart" "$(top)"; on_screen; fi
+# It came seconds after the cover of the reset had gone, and lay over the button.
+sleep 5
+if keyboard; then bad "no keyboard lies over it after a restart"; shot qr-2-keyboard-restart; else ok "no keyboard lies over it after a restart"; fi
+tap "Done"
+guest() { shows "Guest" || shows "Guest · qr-03"; }
+start_screen() { on_top HomeActivity && guest && ! shows "Done"; }
+if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen; fi
+quiet() { ! shows "Remote control and remote view are off on this tablet." && ! shows "Notifications do not arrive on this tablet."; }
+if quiet; then ok "which does not remind of the switches"; else bad "which does not remind of the switches"; on_screen; fi
+restart
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+if until_ 40 start_screen; then ok "the name is not shown again"; else bad "the name is not shown again" "$(top)"; on_screen; fi
+
+say "The switches follow by hand"
+# With the main password, which opens the settings of Android. Both are on the first page.
+admin_in() {
+    sh_ am start -n $APP/.AdminActivity >/dev/null; until_ 10 keyboard; sleep 1
+    sh_ "input text e2e-main-password; input keyevent ENTER"
+    until_ 40 shows "Allow"
+}
+if admin_in; then ok "the device setup offers them"; else bad "the device setup offers them" "$(top)"; on_screen; shot qr-3-admin; fi
+tap "Allow"
+until_ 20 shows "Guppy: remote control"
+shot qr-3-list
+tap "Guppy: remote control"
+until_ 20 shows "Use Guppy: remote control"
+tap "Use Guppy: remote control"
+until_ 20 shows "Allow"
+shot qr-4-question
+tap "Allow"
+one_left() { [ "$(field missing_switches)" = "['notifications']" ] && on_top HomeActivity; }
+if until_ 30 one_left; then ok "comes back by itself"; else bad "comes back by itself" "$(top) $(state)"; on_screen; fi
+admin_in
+tap "Allow"
+until_ 20 shows "Allow notification access"
+shot qr-4-access
+tap "Allow notification access"
+until_ 20 shows "Allow"
+tap "Allow"
+complete_() { [ "$(field missing_switches)" = "[]" ] && on_top HomeActivity; }
+if until_ 30 complete_; then ok "nothing is missing"; else bad "nothing is missing" "$(top) $(state)"; shot qr-4; fi
+echo "      $(state)"
+shot qr-5-start
+
+# Lines of a Python test count as checks of this one.
+helped() {
+    adb forward tcp:47100 tcp:47100 >/dev/null
+    local out; out=$(timeout 300 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" qr-03 "$APP" help 2>&1) || true
+    printf '%s\n' "$out"
+    passed=$((passed + $(grep -c '^ok ' <<<"$out"))); failed=$((failed + $(grep -c '^FAIL ' <<<"$out")))
+    grep -q '^ok .*it is back' <<<"$out" || bad "the test of the remote control got to its end" "${out: -400}"
+}
+say "Watching and remote control after the QR setup"
+helped
+
+say "The same after a restart, with a right that got lost"
+sh_ cmd appops set $APP PROJECT_MEDIA default
+restart
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+has "Guppy repaired its rights" "$(field missing_rights)" '^\[\]$'
+helped
+
+say "The switch gets lost later"
+services=$(sh_ settings get secure enabled_accessibility_services)
+sh_ settings delete secure enabled_accessibility_services
+sh_ input keyevent HOME
+tells() { on_top HomeActivity && shows "Remote control is off on this tablet."; }
+if until_ 90 tells; then ok "the start screen says so"; else bad "the start screen says so" "$(top)"; on_screen; fi
+if guest; then ok "and stays usable"; else bad "and stays usable"; on_screen; fi
+shot qr-6-lost
+sh_ settings put secure enabled_accessibility_services "$services"
+crash=$(sh_ logcat -d -b crash -v brief)
+if grep -q wi_wissen <<<"$crash"; then bad "the app has not crashed"; grep -m1 -B8 -A25 wi_wissen <<<"$crash" | cut -c1-200; else ok "the app has not crashed"; fi
+complete=yes

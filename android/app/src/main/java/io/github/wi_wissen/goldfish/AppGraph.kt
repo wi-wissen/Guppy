@@ -419,7 +419,6 @@ class AppGraph(
         forgetDeleted = MediaList(context)::forgetDeleted,
         wakeKeyboard = {
             if (catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
-                Log.i(TAG, "waker wanted")
                 keyboardAwake.value = false
                 withTimeoutOrNull(KEYBOARD_WAIT_MS) { keyboardAwake.first { it } } ?: onKeyboardWoken(came = false) // no home screen
             }
