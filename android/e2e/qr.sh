@@ -206,6 +206,7 @@ restart() {
     reconnect locked_since_start 60
 }
 booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
+sh_ settings put global hidden_api_policy 1
 busy=()
 for _ in $(seq "$BUSY"); do yes > /dev/null & busy+=($!); done
 echo "busy: $BUSY"

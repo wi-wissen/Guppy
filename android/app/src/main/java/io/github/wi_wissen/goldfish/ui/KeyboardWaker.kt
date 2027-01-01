@@ -64,6 +64,7 @@ fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit
             delay(ASK_MS)
         } while (isThere() && ++asked < GO_TIMES)
         close() // a request that was still under way may have renewed the wish
+        android.util.Log.i("Guppy", "waker done $came there ${isThere()}")
         onDone(came)
     }
     // A window that wants no keyboard lies above it.

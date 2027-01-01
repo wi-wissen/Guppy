@@ -105,6 +105,20 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            val manager = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            val at = android.view.inputmethod.InputMethodManager::class.java.getDeclaredField("mService").apply { isAccessible = true }
+            val real = at.get(manager)!!
+            if (!java.lang.reflect.Proxy.isProxyClass(real.javaClass)) {
+                at.set(manager, java.lang.reflect.Proxy.newProxyInstance(real.javaClass.classLoader, arrayOf(Class.forName("com.android.internal.view.IInputMethodManager"))) { _, method, args ->
+                    if (method.name == "showSoftInput" || method.name == "hideSoftInput") {
+                        android.util.Log.i("Guppy", "waker call ${method.name} from " + Throwable().stackTrace.drop(3).take(16).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber })
+                    }
+                    method.invoke(real, *(args ?: arrayOf()))
+                })
+            }
+            android.util.Log.i("Guppy", "waker watches")
+        } catch (e: Throwable) { android.util.Log.w("Guppy", "waker cannot watch: $e") }
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
         onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
