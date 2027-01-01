@@ -8,7 +8,7 @@
     <string name="need_title">This tablet is not set up yet</string>
     <string name="broken_text">Open Device setup with the main password, remove the tablet from management and set it up again.</string>
     <string name="stuck_title">The tablet could not be prepared</string>
-    <string name="stuck_text">Traces of the last use may still be on it, so it stays closed. A restart tries again. If this page comes back, please tell the person who looks after the tablets.</string>
+    <string name="stuck_text">Traces of the last use may still be on it, so it stays closed. It goes on trying by itself, and a restart sometimes helps. If this page stays, please tell the person who looks after the tablets.</string>
     <string name="start_teacher">Teacher tablet</string>
     <string name="start_no_apps">No apps are installed yet. They are loaded as soon as the tablet is online.</string>
     <string name="start_lock_required">A teacher tablet needs a screen lock.</string>
