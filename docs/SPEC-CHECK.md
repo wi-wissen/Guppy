@@ -15,8 +15,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
 
-1. ✗ **Signierte Version.** Der dauerhafte Schlüssel, `android/signer.sha256` und jede Veröffentlichung fehlen. Ohne sie gibt es
-   keine Abnahme von Etappe 0, keine Updates der App, keinen QR-Code und keinen Antrag bei Google. Nur der Maintainer kann das.
+1. ✗ **Signierte Version.** Der dauerhafte Schlüssel existiert, `android/signer.sha256` ist da, die Abläufe sind gebaut ([RELEASING.md](RELEASING.md)). Mit
+   dem Schlüssel gelaufen ist noch nichts. Ohne die erste signierte Version gibt es keine Abnahme von Etappe 0, keine Updates der App und
+   keinen Antrag bei Google. Den Schlüssel hinterlegt nur der Maintainer.
 2. ○ **Lehrertablet auf Android.** `teacher.py` bedient die Klassenraum-Seite im Emulator mit einem Gerät von Goldfish OS: finden,
    sperren, ansehen, steuern, Bildschirm zeigen.
    Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
