@@ -252,3 +252,5 @@ Known problems:
 - 2027-01-01: when Guppy updates itself on Android 16, Android can start its start screen in the moment in which it deletes the old file of the app.
   That start fails inside Android, before any code of Guppy runs, and "the app has not crashed" in "setups" is red (run 53117358619, one of three). The
   new version ran 0.4 seconds later, with everything in place. Nothing to change in Guppy; the test stays as strict as it is.
+- 2027-01-01: Google's YouTube app can hand a link on to Brave seconds after it has opened it itself. In the test "standard apps" the greeting of Brave then
+  lay over the start screen and the music part was red (run 53125212015, Android 11). The test now ends YouTube before it goes on.
