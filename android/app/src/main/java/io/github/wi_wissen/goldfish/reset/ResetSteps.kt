@@ -204,7 +204,7 @@ class SharedStorage(
 
     companion object {
         /**
-         * The storage as a whole. Seen on Android 16 in 2 of 360 starts: this app began in the moment in which Android made the
+         * The storage as a whole. Seen on Android 16 about once in 300 starts: this app began in the moment in which Android made the
          * storage available, and then never got to see it. Only a new process does.
          */
         const val NOT_READABLE = "not readable"

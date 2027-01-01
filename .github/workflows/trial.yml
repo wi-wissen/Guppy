@@ -34,75 +34,6 @@ jobs:
       matrix:
         build:
         - repaired
-  adb:
-    name: Loop ${{ matrix.build }} (${{ matrix.try }})
-    needs:
-    - app
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        build:
-        - repaired
-        try:
-        - 1
-        - 2
-        - 3
-        - 4
-        - 5
-        - 6
-        - 7
-        - 8
-        - 9
-        - 10
-        - 11
-        - 12
-        - 13
-        - 14
-    env:
-      GUPPY_API: 36
-      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-      with:
-        node-version: '22'
-        cache: npm
-        cache-dependency-path: web/package-lock.json
-    - run: npm ci
-      working-directory: web
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-      with:
-        name: apk-e2e-${{ matrix.build }}
-        path: apk
-    - name: Allow KVM
-      run: "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' |\n  sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\n"
-    - run: scripts/load-system-image.sh 36
-    - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-      with:
-        api-level: 36
-        target: google_apis
-        arch: x86_64
-        cores: 4
-        ram-size: 4096M
-        disk-size: 8G
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -logcat *:V -logcat-output ${{ github.workspace }}/logcat.txt
-        script: 'npm --prefix web run test:setup
-
-          npm --prefix web run test:rights
-
-          cd web && npx vitest run --config vitest.emulator.config.ts emulator/loop.test.ts'
-    - name: What Android said
-      if: failure()
-      run: 'ls -l logcat.txt; adb devices -l; n=$(grep -n "beginning of\|Boot is finished\|BOOT_COMPLETED\|sys.boot_completed" logcat.txt | tail -1 | cut -d: -f1)
-
-        grep -nE "adbd|GuppyE2e|Guppy +:|wi_wissen|AndroidRuntime|FATAL|AdbDebugging|AdbService|UsbDeviceManager|ANR|Watchdog|lowmemory|init +:.*adb" logcat.txt | grep -vE "VerityUtils|PackageManager.*query" | tail -400 | cut -c1-230'
-    - name: How often
-      if: always()
-      run: 'echo "REACH $(grep -c "storage is out of reach" logcat.txt) of $(grep -c "GuppyE2e: usb lock" logcat.txt)"; grep -E "W Guppy +: (storage|the storage|reset step)" logcat.txt | tail -20'
   rules:
     name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs:
@@ -119,6 +50,7 @@ jobs:
         - rules
         try:
         - 1
+        - 2
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
