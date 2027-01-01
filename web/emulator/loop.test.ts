@@ -6,7 +6,7 @@ const emulator = new Emulator();
 const boot = async () => JSON.parse(await emulator.ask("state")) as { boot: number; usb: string; resetting: boolean; reset_boot: number; stuck: boolean; reset_failures: string[] };
 beforeAll(() => emulator.open(), 60_000);
 const at = (since: number) => `${((Date.now() - since) / 1000).toFixed(0)} s`;
-for (let turn = 1; turn <= 14; turn++) {
+for (let turn = 1; turn <= 20; turn++) {
   it(`restart ${turn}`, async () => {
     await emulator.reopened(async () => (await emulator.ask("open_usb")) === "[]");
     const before = (await boot()).boot;

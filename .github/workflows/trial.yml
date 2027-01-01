@@ -58,6 +58,8 @@ jobs:
         - 10
         - 11
         - 12
+        - 13
+        - 14
     env:
       GUPPY_API: 36
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -98,6 +100,9 @@ jobs:
       run: 'ls -l logcat.txt; adb devices -l; n=$(grep -n "beginning of\|Boot is finished\|BOOT_COMPLETED\|sys.boot_completed" logcat.txt | tail -1 | cut -d: -f1)
 
         grep -nE "adbd|GuppyE2e|Guppy +:|wi_wissen|AndroidRuntime|FATAL|AdbDebugging|AdbService|UsbDeviceManager|ANR|Watchdog|lowmemory|init +:.*adb" logcat.txt | grep -vE "VerityUtils|PackageManager.*query" | tail -400 | cut -c1-230'
+    - name: How often
+      if: always()
+      run: 'echo "REACH $(grep -c "storage is out of reach" logcat.txt) of $(grep -c "GuppyE2e: usb lock" logcat.txt)"; grep -E "W Guppy +: (storage|the storage|reset step)" logcat.txt | tail -20'
   rules:
     name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs:
@@ -114,7 +119,6 @@ jobs:
         - rules
         try:
         - 1
-        - 2
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
