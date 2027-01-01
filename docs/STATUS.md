@@ -239,9 +239,11 @@ Known problems:
 - 2027-01-01: if the Keystore of Android fails for a moment, Guppy tries again before it makes a new key for the classroom; the certificate would not fit that one.
 - 2027-01-01, open: once in 18 starts of the "Brave" test on Android 11 a tablet refused the teacher for a minute (run 53072332910). Cause not known; the
   test now keeps the log of the tablet.
-- 2027-01-01, open, all on a slow emulator and seen once each in run 53072332910: the keyboard that a reset wakes behind its cover came late, after a
-  restart, and lay over the button "Done" of the QR setup (Android 11); the app stood still for five seconds while it waited for the
-  emulator to draw (Android 16).
+- 2027-01-01, open: on a slow emulator with Android 16 the app stood still for five seconds while it waited for the emulator to draw (once, run 53072332910).
+- 2027-01-01: on a slow tablet with Android 11 the keyboard that a reset wakes behind its cover could come back seconds later and lie over the
+  button "Done" of the QR setup: a late answer renews the wish that Android's window remembers (recorded: `ImeInsetsSourceConsumer.requestShow`). The
+  start screen now closes a keyboard when nobody is in a text field. On busy emulators it stayed open in 4 of 90 restarts before, and in 0 of 180 since;
+  4 times it came and was closed.
 - 2027-01-01: on Android 11 two letters typed after the start of a recording arrived in the wrong order in 2 of 11 runs of "lessons". The log shows
   that asking for the recording puts Google's keyboard to sleep and the next letter wakes it, before this work too; the test had sent six letters
   within a few milliseconds, which is the likely cause. It now types one after the other. Not seen on a real tablet.
