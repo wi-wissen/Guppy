@@ -214,6 +214,10 @@ export default defineComponent({
     channel(): Channel {
       return this.chosenChannel ?? this.channels[0] ?? "stable";
     },
+    /** Chosen although there is a stable version. As long as there is none every tablet gets the testing one, and the stable one later. */
+    staysOnTesting(): boolean {
+      return this.channel === "testing" && this.releases.stable !== undefined;
+    },
     canSave(): boolean {
       return Object.keys(this.loaded).some((name) => name !== "device.json");
     },
@@ -299,7 +303,7 @@ export default defineComponent({
     // --- Files
 
     filesFor(identity: DeviceIdentity): Map<ConfigFileName, Uint8Array> {
-      const files = new Map<ConfigFileName, Uint8Array>([["device.json", deviceFile(identity, this.loaded["device.json"]?.bytes)]]);
+      const files = new Map<ConfigFileName, Uint8Array>([["device.json", deviceFile(identity, this.loaded["device.json"]?.bytes, this.staysOnTesting)]]);
       for (const [name, file] of Object.entries(this.loaded)) if (name !== "device.json") files.set(name as ConfigFileName, file.bytes);
       return files;
     },
