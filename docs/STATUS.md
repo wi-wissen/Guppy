@@ -255,5 +255,6 @@ Known problems:
 - 2027-01-01: Google's YouTube app can hand a link on to Brave seconds after it has opened it itself. In the test "standard apps" the greeting of Brave then
   lay over the start screen and the music part was red (run 53125212015, Android 11). The test now ends YouTube before it goes on.
 - 2027-01-01, word of the maintainer: the permanent signing key exists. Every tested change of the app on `main` becomes a testing version, stable
-  ones are released by hand as in Goldfish OS ([RELEASING.md](RELEASING.md)). Until the key is stored on GitHub the website offers the preview as before.
-  Never run with the real key yet.
+  ones are released by hand as in Goldfish OS ([RELEASING.md](RELEASING.md)). The first one, 2027.01.01.1719,
+  was published on 2027-01-01 with the signature of `android/signer.sha256`. The preview is gone; tablets with one have to be reset. No update from the real
+  address has been tried on a tablet yet.

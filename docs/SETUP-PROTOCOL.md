@@ -47,7 +47,7 @@ after six taps on its first screen, loads the app and makes it the device owner.
 | Key (`android.app.extra.PROVISIONING_…`) | Value |
 | --- | --- |
 | `DEVICE_ADMIN_COMPONENT_NAME` | `APP/.admin.AdminReceiver`, with the full class name |
-| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel. A preview app, offered only while the signing key is missing, has its version in the address |
+| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel |
 | `DEVICE_ADMIN_SIGNATURE_CHECKSUM` | SHA-256 of the signing certificate, base64url without `=` |
 | `LEAVE_ALL_SYSTEM_APPS_ENABLED` | `true` |
 | `WIFI_SSID`, `WIFI_PASSWORD`, `WIFI_SECURITY_TYPE`, `WIFI_HIDDEN` | from `network.json`; Android needs them readable |
@@ -137,7 +137,7 @@ the finish and is set with it, as after every setup.
 `"finished": false`:
 
 - It installs the app only if `version_code` in the status is lower than its own, and never calls `dpm set-device-owner`. An app with
-  another signature (a preview of another build) cannot be replaced: reset the tablet and scan the current QR code.
+  another signature (a build of somebody's own, or a preview from before 2027) cannot be replaced: reset the tablet and scan the current QR code.
 - Accounts and users are not looked at again: Guppy manages the tablet already. Rights, configuration, status and finish are the same. All rights come over USB, so no
   switch is left for a person.
 - If `status` does not answer, the tablet is set up already: the page says so and leaves it alone.

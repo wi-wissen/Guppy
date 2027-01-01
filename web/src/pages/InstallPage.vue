@@ -220,10 +220,10 @@ export default defineComponent({
     root(): URL {
       return new URL(this.$lang === "de" ? "../../" : "../", location.href);
     },
-    /** The address of a channel stays the same. A preview is another app with every publish of this site. */
+    /** The address of a channel stays the same. */
     qrApk(): URL | null {
       const release = this.releases[this.channel];
-      return release ? new URL(`apk/${this.channel === "preview" ? release.file : `guppy-${this.channel}.apk`}`, this.root) : null;
+      return release ? new URL(`apk/guppy-${this.channel}.apk`, this.root) : null;
     },
     /** Everything is entered: now the settings have to be saved, once. */
     mustSave(): boolean {
@@ -797,7 +797,7 @@ export default defineComponent({
             </div>
           </div>
           <QrPanel
-            v-if="way === 'qr'" :class="{ 'mt-5': mustSave }" :files="files" :identity="identity" :apk="qrApk" :signer="signer" :preview="channel === 'preview'"
+            v-if="way === 'qr'" :class="{ 'mt-5': mustSave }" :files="files" :identity="identity" :apk="qrApk" :signer="signer"
             :ready="missing.length === 0" @next="next"
           />
           <p v-if="!locked && !connecting && !toAdd && missing.length" class="mt-3 text-sm text-on-surface-variant print:hidden" data-testid="missing">
