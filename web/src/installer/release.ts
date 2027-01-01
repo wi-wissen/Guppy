@@ -2,8 +2,7 @@
  * The app this site delivers. The build puts apk/releases.json and the APK files next to the pages
  * (scripts/site_releases.py), so that nothing is loaded from elsewhere.
  */
-/** "preview" is there only as long as the signing key is missing: signed with a key that nobody keeps, never updated. */
-export const CHANNELS = ["stable", "testing", "preview"] as const;
+export const CHANNELS = ["stable", "testing"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export interface Release {

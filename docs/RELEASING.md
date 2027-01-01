@@ -58,11 +58,9 @@ password manager and not next to them. No session and no workflow ever creates a
 - The cache of the school server has to know the address of the updates, `guppyUpdateBase` in `android/gradle.properties`
   ([goldfish-os#8](https://github.com/wi-wissen/goldfish-os/pull/8), `GUPPY_UPDATES`). Without it every tablet loads from the internet by itself.
 
-## Until the key is stored
+Without the secrets the website goes on with the apps that are there, and the run warns.
 
-As long as the secrets are missing, *Website* offers a preview with a key that is made in the run and thrown away
-(`scripts/sign-preview.sh`), and says so in a notice of the run. A preview is never updated, and its QR code works only until the next publish. **A
-tablet with a preview has to be reset before it can take a signed version.** The first testing version replaces the preview on the website.
+**Tablets from before 2027** have a preview with a throwaway signature. It is never updated: reset them and set them up again.
 
 ## An app of your own build
 

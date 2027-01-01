@@ -8,10 +8,9 @@ what is there now is asked from the website itself.
     site_releases.py plan --repo OWNER/NAME --url ADDRESS --key true|false
         Lines for $GITHUB_OUTPUT. "mode" says what happens with the app for testing:
           build     the app of this commit is new and has passed the tests: build and sign it as "name" and "code"
-          keep      take over the one that is there: it is the same app, or the new one has not passed the tests yet
-          none      the stable version is as new
-          preview   the signing key is missing, or nothing has passed the tests yet: as before, a throwaway signature
-    site_releases.py build --repo OWNER/NAME --url ADDRESS --site web/dist [--testing DIRECTORY | --keep | --preview DIRECTORY]
+          keep      take over the one that is there: it is the same app, or the new one has not passed the tests yet, or the key is missing
+          none      the stable version is as new, or there is nothing yet
+    site_releases.py build --repo OWNER/NAME --url ADDRESS --site web/dist [--testing DIRECTORY | --keep]
         DIRECTORY has guppy-VERSION.apk. Writes apk/ with releases.json, which web/src/installer/release.ts reads, and
         app/stable.json and app/testing.json for the updates of the app (android/app/API.md).
 
@@ -74,7 +73,7 @@ def plan(key, stable, testing, source, tested, version, cwd=None):
     """(mode, why). STABLE as from newest(), TESTING as from offered(), TESTED: a function that is asked only if needed."""
     highest = max([0, *([stable[1]] if stable else []), *([testing["code"]] if testing else [])])
     if not key:
-        return ("none", "the signing key is missing") if stable else ("preview", "the signing key is missing")
+        return "keep" if testing else "none", "the signing key is missing"
     if stable and stable[1] == highest and app_source.source(f"refs/tags/v{stable[0]}", cwd) == source:
         return "none", f"{stable[0]} is the same app"
     if testing and testing["code"] == highest and testing.get("source") == source:
@@ -85,7 +84,7 @@ def plan(key, stable, testing, source, tested, version, cwd=None):
         return "build", f"{version[0]} is new"
     if testing:
         return "keep", f"the app of this commit has not passed the tests yet, {testing['version']} stays"
-    return ("none" if stable else "preview"), "the app of this commit has not passed the tests yet"
+    return "none", "the app of this commit has not passed the tests yet"
 
 
 def checksums(text):
@@ -106,8 +105,7 @@ def entry(target, channel, version, code, data, **more):
     address, for QR codes."""
     file = f"guppy-{version}.apk"
     (target / file).write_bytes(data)
-    if channel:
-        shutil.copyfile(target / file, target / f"guppy-{channel}.apk")
+    shutil.copyfile(target / file, target / f"guppy-{channel}.apk")
     return {"version": version, "code": code, "file": file, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), **more}
 
 
@@ -147,7 +145,7 @@ def write_updates(site, url, entries):
             (site / "app" / f"{channel}.json").write_text(json.dumps(update, indent=2) + "\n")
 
 
-def build(repo, site, url, stable, signer, testing=None, keep=None, preview=None, source="", code=0, download=download_asset, load=load):
+def build(repo, site, url, stable, signer, testing=None, keep=None, source="", code=0, download=download_asset, load=load):
     target = site / "apk"
     target.mkdir(parents=True, exist_ok=True)
     result = {}
@@ -164,10 +162,6 @@ def build(repo, site, url, stable, signer, testing=None, keep=None, preview=None
     write_updates(site, url, result)
     if result:
         result["signer"] = signer  # public: the fingerprint every APK here is signed with
-    elif preview:
-        # Gets no app/*.json: it is never updated. site.yml counts both up together: 0.1.0-preview.23 has the code 23.
-        name, data = only_apk(preview)
-        result = {"preview": entry(target, None, name, int(name.rsplit(".", 1)[1]), data), "signer": (preview / "signer.sha256").read_text().strip()}
     (target / "releases.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
@@ -182,7 +176,6 @@ def main():
     which = parser.add_mutually_exclusive_group()
     which.add_argument("--testing", type=pathlib.Path, help="the signed app of this commit")
     which.add_argument("--keep", action="store_true", help="the app for testing that is on the website stays")
-    which.add_argument("--preview", type=pathlib.Path, help="the app with a throwaway signature")
     args = parser.parse_args()
     signer = SIGNER.read_text().strip()
     stable = newest(json.loads(gh("api", f"repos/{args.repo}/releases?per_page=100")))
@@ -198,7 +191,7 @@ def main():
         parser.error("--site is needed")
     if args.keep and not there:
         raise SystemExit("the app for testing is no longer on the website")
-    print(json.dumps(build(args.repo, args.site, args.url, stable, signer, args.testing, there if args.keep else None, args.preview, source, version[1]), indent=2))
+    print(json.dumps(build(args.repo, args.site, args.url, stable, signer, args.testing, there if args.keep else None, source, version[1]), indent=2))
 
 
 if __name__ == "__main__":

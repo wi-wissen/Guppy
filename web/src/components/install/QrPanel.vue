@@ -37,7 +37,6 @@ export default defineComponent({
     /** Where the app lies on this site. */
     apk: { type: Object as PropType<URL | null>, default: null },
     signer: { type: String, required: true },
-    preview: Boolean,
     /** Nothing is missing and everything is saved. */
     ready: Boolean,
   },
@@ -192,7 +191,6 @@ export default defineComponent({
         <p v-if="made.pictureLeftOut" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="image" class="size-5" />{{ $t.qr.pictureLeftOut }}</p>
         <p v-if="dense(made)" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.qr.dense }}</p>
         <p v-if="wifi && made.code" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="wifi" class="size-5" />{{ $t.qr.readable(wifi.ssid) }}</p>
-        <p v-if="preview" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="science" class="size-5" />{{ $t.qr.preview }}</p>
         <div class="mt-5 flex flex-wrap gap-3">
           <button v-if="made.name" ref="next" type="button" class="btn-filled" data-testid="next-code" @click="next">{{ $t.qr.next }}<AppIcon name="arrow_forward" /></button>
           <button v-if="made.code" :ref="made.name ? undefined : 'next'" type="button" class="btn-tonal" data-testid="toggle-code" @click="showsCode = !showsCode">{{ showsCode ? $t.qr.showQr : $t.qr.showCode }}</button>

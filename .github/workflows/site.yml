@@ -46,7 +46,7 @@ jobs:
         run: |
           echo "there=$THERE" >> "$GITHUB_OUTPUT"
           if [ "$THERE" != true ]; then
-            echo "::notice title=No signing key::The environment \"testing\" has no key yet. The website offers a preview with a throwaway signature, which is never updated (docs/RELEASING.md)."
+            echo "::warning title=No signing key::The environment \"testing\" has no key. The apps on the website stay as they are (docs/RELEASING.md)."
           fi
 
   # Built without the key, so that no build plugin ever sees it.
@@ -87,7 +87,7 @@ jobs:
         run: |
           python3 -B scripts/site_releases.py plan --repo "$GITHUB_REPOSITORY" --url "$ADDRESS" --key "$KEY" 2> why | tee -a "$GITHUB_OUTPUT" || { cat why; exit 1; }
           tee -a "$GITHUB_STEP_SUMMARY" < why
-      - if: steps.plan.outputs.mode == 'build' || steps.plan.outputs.mode == 'preview'
+      - if: steps.plan.outputs.mode == 'build'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -102,19 +102,10 @@ jobs:
           (cd android && ./gradlew :app:assembleRelease "-PguppyVersionName=$NAME" "-PguppyVersionCode=$CODE")
           mkdir app && cp android/app/build/outputs/apk/release/app-release-unsigned.apk app/
           scripts/check-test-hooks.py without app/app-release-unsigned.apk
-      # Without an address for updates: no later app could replace it. The key is made here and thrown away.
-      - if: steps.plan.outputs.mode == 'preview'
-        name: Build the preview
-        run: |
-          version=0.1.0-preview.$GITHUB_RUN_NUMBER
-          (cd android && ./gradlew :app:assembleRelease "-PguppyVersionName=$version" "-PguppyVersionCode=$GITHUB_RUN_NUMBER" -PguppyUpdateBase=)
-          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
-          scripts/check-test-hooks.py without "$apk"
-          scripts/sign-preview.sh "$apk" "$version" app
-      - if: steps.plan.outputs.mode == 'build' || steps.plan.outputs.mode == 'preview'
+      - if: steps.plan.outputs.mode == 'build'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.plan.outputs.mode == 'build' && 'unsigned' || 'app' }}
+          name: unsigned
           path: app
           if-no-files-found: error
           retention-days: 3
@@ -174,7 +165,7 @@ jobs:
       # Without the list the website says so, and everything else works. It must not hold up a release.
       - name: Make the list of F-Droid's apps
         run: timeout 300 python3 -B scripts/fdroid_apps.py web/dist/apps/fdroid.json || echo "::warning::No list of F-Droid's apps, nobody can search in it until the next build"
-      - if: needs.app.outputs.mode == 'build' || needs.app.outputs.mode == 'preview'
+      - if: needs.app.outputs.mode == 'build'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app
@@ -188,7 +179,6 @@ jobs:
           case $MODE in
             build) app=(--testing app) ;;
             keep) app=(--keep) ;;
-            preview) app=(--preview app) ;;
             none) app=() ;;
             *) echo "::error::$MODE?"; exit 1 ;;
           esac
