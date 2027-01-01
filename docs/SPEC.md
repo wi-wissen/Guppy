@@ -236,10 +236,10 @@ am broadcast -n APP/.setup.FinishReceiver
 
 ## APK und Veröffentlichung
 
-- **Bau:** GitHub Actions baut und testet jeden Push. Ein Release-Tag erzeugt die signierte APK.
+- **Bau:** GitHub Actions baut und testet jeden Push. Der dauerhafte Schlüssel signiert jede geänderte App von `main`, deren Tests bestanden sind (`testing`). Eine stabile Version startet der Maintainer von Hand; Tag und Release macht der Ablauf selbst.
 - **Signatur:** Ein dauerhafter Schlüssel liegt als GitHub Secret und als verschlüsselte Offline-Kopie beim Maintainer. Alle Updates tragen dieselbe Signatur.
-- **Bezug:** GitHub Release mit `SHA256SUMS`. Der Installer liefert dieselbe APK von seiner eigenen Adresse.
-- **Kanäle:** `stable` und `testing`, wie bei Goldfish OS. Eine stabile Version gibt nur der Maintainer frei.
+- **Bezug:** stabile Versionen als GitHub Release mit `SHA256SUMS`, Testversionen nur auf der Website. Der Installer liefert dieselbe APK von seiner eigenen Adresse.
+- **Kanäle:** `stable` und `testing`, wie bei Goldfish OS. Eine stabile Version gibt nur der Maintainer frei. Solange es keine gibt, bekommt jedes Tablet die Testversion.
 - **QR-Einrichtung:** Die Aktivitäten für `GET_PROVISIONING_MODE` und `ADMIN_POLICY_COMPLIANCE` sind von Anfang an enthalten. Der Antrag auf Googles Freigabeliste nutzt die erste signierte Version.
 
 ## Klassenraum in beide Richtungen

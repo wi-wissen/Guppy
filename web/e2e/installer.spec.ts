@@ -688,13 +688,24 @@ test.describe("without the demo", () => {
     await page.goto("de/install/?cable");
     await expect(page.getByLabel("Version")).toHaveValue("stable");
     await expect(page.getByLabel("Version").locator("option")).toHaveText(["1.0.0 (stable)", "1.1.0 (testing)"]);
+    await expect(page.getByTestId("channel")).toHaveCount(0);
+    await page.getByLabel("Version").selectOption("testing");
+    await expect(page.getByTestId("channel")).toContainText("Testversion");
   });
 
-  test("offers a preview as long as nothing is released", async ({ page }) => {
+  test("says what the test version is as long as there is no other", async ({ page }) => {
+    const testing = { version: "2027.01.01.1713", code: 17130, file: "guppy-2027.01.01.1713.apk", size: 5, sha256: "0".repeat(64), source: "a" };
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing, signer: "ab".repeat(32) } }));
+    await page.goto("install/?cable");
+    await expect(page.getByTestId("channel")).toContainText("as soon as the automatic tests have passed");
+    await expect(page.getByTestId("missing")).not.toContainText("the app");
+  });
+
+  test("offers a preview as long as the signing key is missing", async ({ page }) => {
     const preview = { version: "0.1.0-preview.7", code: 1, file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { preview, signer: "ab".repeat(32) } }));
     await page.goto("install/?cable");
-    await expect(page.getByTestId("preview")).toHaveText("Preview, for tests only.");
+    await expect(page.getByTestId("channel")).toHaveText("Preview, for tests only.");
     await expect(page.getByTestId("missing")).not.toContainText("the app");
   });
 

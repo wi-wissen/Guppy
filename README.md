@@ -4,9 +4,9 @@ Goldfish for Android tablets. Guppy turns tablets into shared devices of a schoo
 are tidy again. It reads the same configuration files as [Goldfish OS](https://goldfish-os.de/), and both are
 being built to work together in one classroom.
 
-> **Proof of Concept.** Guppy works in emulators with Android 11 and 16. It has never been tried on a real tablet, has no
-> signing key of its own yet, and is not for productive use. There is no release: the website offers a preview app, for tests only.
-> Once the permanent key exists, tablets with a preview have to be reset ([docs/RELEASING.md](docs/RELEASING.md#the-preview-app)). [docs/STATUS.md](docs/STATUS.md) says where the project stands.
+> **Proof of Concept.** Guppy works in emulators with Android 11 and 16. It has never been tried on a real tablet, and is not
+> for productive use. There is no stable version: the website offers a test version that updates itself with every tested change
+> ([docs/RELEASING.md](docs/RELEASING.md)). [docs/STATUS.md](docs/STATUS.md) says where the project stands.
 
 - **Forgets everything.** One shared guest account; downloads, photos, browser history and app data are gone
   after a restart.

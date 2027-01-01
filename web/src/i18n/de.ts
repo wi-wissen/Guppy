@@ -145,7 +145,10 @@ const de: Texts = {
     nameUsed: (name) => `${name} heißt schon ein anderes Tablet.`,
     app: "Version",
     channels: { stable: "stable", testing: "testing", preview: "Vorschau" },
-    onlyChannel: { stable: "", testing: "Testversion von Guppy", preview: "Vorschau, nur für Tests." },
+    aboutChannel: {
+      testing: "Testversion: Sie bekommt jede Änderung von selbst, sobald die automatischen Tests bestanden sind, noch bevor jemand sie auf einem echten Tablet ausprobiert hat.",
+      preview: "Vorschau, nur für Tests.",
+    },
     noRelease: "Auf dieser Seite fehlt die App. Bitte später noch einmal versuchen.",
     chooseApk: "APK-Datei auswählen",
     notApk: "Das ist keine APK-Datei.",
