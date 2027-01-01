@@ -214,6 +214,10 @@ class FakeDevice : DeviceControl {
     }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")
+
+    var waitingUpdate: Long? = null
+    override fun setSystemUpdates(atOnce: Boolean?) = call("updates $atOnce")
+    override fun waitingSystemUpdate(): Long? = waitingUpdate
     override fun giveUpOwnership() {
         call("give_up")
         isDeviceOwner = false

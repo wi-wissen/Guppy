@@ -383,7 +383,7 @@ class AdminActivity : ComponentActivity() {
             renamedNeedsKey = classroom != null && classroom.privateKey == null && !graph.server.isUsed,
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
             version = BuildConfig.VERSION_NAME,
-            androidVersion = Build.VERSION.RELEASE,
+            versions = graph.versions(),
             testingChannel = settings?.device?.updates == "testing",
             ssid = settings?.network?.wifi?.ssid.orEmpty(),
             wifiOpen = settings?.network?.wifi?.let { it.password == null } ?: false,
@@ -506,6 +506,10 @@ class AdminActivity : ComponentActivity() {
             }
         }
 
+        override fun updateNow() {
+            if (may(AdminRight.ADMIN)) graph.updateNow()
+        }
+
         override fun chooseApp() {
             if (!may(AdminRight.ADMIN)) return
             choosing = true
@@ -611,6 +615,17 @@ class AdminActivity : ComponentActivity() {
                 switch?.open(this@AdminActivity)
                     ?: Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null)),
             )
+        }
+
+        override fun openAndroidUpdates() {
+            if (!may(AdminRight.MAIN)) return
+            graph.openSettingsForAdmin()
+            try {
+                startActivity(Intent("android.settings.SYSTEM_UPDATE_SETTINGS")) // no constant in the SDK, and not every maker has the page
+            } catch (e: RuntimeException) {
+                Log.i("Guppy", "no page for Android's updates: ${e.javaClass.simpleName}")
+                startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
+            }
         }
 
         override fun openSettings() {

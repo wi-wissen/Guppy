@@ -170,6 +170,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
             model = Build.MODEL,
             vendor = Build.MANUFACTURER,
             version = "Guppy ${BuildConfig.VERSION_NAME}",
+            versions = graph.versions(),
             updates = channel ?: if (device.updates == "testing") "testing" else "stable",
         )
     }

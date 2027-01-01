@@ -13,11 +13,14 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
+import io.github.wi_wissen.goldfish.config.UpdateProgress
+import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.Choice
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.ui.*
+import java.time.LocalDate
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,9 +47,9 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
         home = HomeLayout(listOf(ids.getValue("Brave"), ids.getValue("LocalSend")), listOf(listOf(HomeEntry.Folder("Kreativ", ids.values.drop(2)), HomeEntry.Item(samples.pages[0].id), HomeEntry.Item(samples.pages[1].id)))),
     )
     private val calculator = start.copy(kiosk = true, home = null, byTeacher = true, kioskUntil = "10:30", settings = false, bookmarks = emptyList(), apps = start.apps.take(1))
-    private val settings = SettingsState(files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", controls = controls)
+    private val settings = SettingsState(files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "16", LocalDate.parse("2026-11-05"), UpdateProgress.CURRENT), controls = controls)
     private val admin = AdminState(
-        name = "r204-07", room = "r204", number = "07", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", ssid = "Schule",
+        name = "r204-07", room = "r204", number = "07", model = "Google Pixel 8a", version = "0.1.0", versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "16", LocalDate.parse("2026-11-05"), UpdateProgress.WAITING, LocalDate.parse("2026-12-30")), ssid = "Schule",
         apps = listOf(AppRow("a", "LocalSend", "1.17.0", AppResult.CURRENT), AppRow("b", "GeoGebra", "5.2", AppResult.LOADING)), selfUpdate = AppResult.CURRENT,
     )
     private val rows = listOf(FileRow("a", "Physik", true, "18.12.2026, 10:12"), FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30"), FileRow("c", "Plakat.pdf", false, "1,8 MB · 21.12.2026, 11:05"))

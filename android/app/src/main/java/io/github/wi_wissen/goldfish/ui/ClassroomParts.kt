@@ -170,11 +170,11 @@ fun BlockMarks(blocks: Set<Block>, color: Color) {
 }
 
 @Composable
-fun RebootNotice(seconds: Int) {
+fun RebootNotice(text: String) {
     Surface(Modifier.padding(4.dp), color = Brand.Amber, contentColor = Brand.DeepNavy, shape = RoundedCornerShape(16.dp), shadowElevation = 6.dp) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Warning, null)
-            Text(stringResource(R.string.reboot_notice, seconds.toString()), Modifier.padding(start = 12.dp))
+            Text(text, Modifier.padding(start = 12.dp))
         }
     }
 }
