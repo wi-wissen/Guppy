@@ -158,6 +158,7 @@ class PolicyManager(
         failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
         failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
         failures.guarded("user_control") { control.setUserControlDisabled(emptyList()) }
+        failures.guarded("system_updates") { control.setSystemUpdates(null) }
         (ALL + PUPIL + PROJECTOR).forEach { failures.guarded(it) { control.setRestriction(it, false) } }
         control.giveUpOwnership()
     }

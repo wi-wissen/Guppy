@@ -29,7 +29,11 @@ import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.actions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -112,6 +116,7 @@ class SettingsActivity : ComponentActivity() {
             finish()
         },
         admin = { startActivity(Intent(this, AdminActivity::class.java)) },
+        search = graph::searchForUpdates,
         controls = graph.controls.actions(),
     ) }
 
@@ -122,6 +127,10 @@ class SettingsActivity : ComponentActivity() {
         val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
         val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
+        val versions by graph.versions.collectAsStateWithLifecycle(graph.versions())
+        val searching by graph.updater.status.collectAsStateWithLifecycle()
+        val lessons = remember { graph.pupil.service.flatMapLatest { it?.state ?: flowOf(null) }.map { it?.connected == true }.distinctUntilChanged() }
+        val teacher by lessons.collectAsStateWithLifecycle(false)
         val device = remember { graph.config.settings()?.device }
         return SettingsState(
             files = graph.files.services.isNotEmpty(),
@@ -130,8 +139,9 @@ class SettingsActivity : ComponentActivity() {
             deviceName = device?.name.orEmpty(),
             room = device?.room.orEmpty(),
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
-            version = BuildConfig.VERSION_NAME,
-            androidVersion = Build.VERSION.RELEASE,
+            versions = versions,
+            searching = searching.running,
+            inLesson = remember(searching, versions, teacher) { graph.isInLesson() },
             controls = controls,
             canBeDark = graph.control.canSetNight,
             unsaved = unsaved.count,

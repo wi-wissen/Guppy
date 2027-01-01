@@ -5,6 +5,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import androidx.compose.ui.res.stringResource
+import io.github.wi_wissen.goldfish.config.UpdateProgress
+import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.notices.Notice
 import io.github.wi_wissen.goldfish.ui.HandDialog
 import io.github.wi_wissen.goldfish.ui.NoticeActions
@@ -45,6 +49,8 @@ import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.apps.PackageFacts
 import io.github.wi_wissen.goldfish.apps.HandState
 import io.github.wi_wissen.goldfish.ui.PageProblem
+import io.github.wi_wissen.goldfish.ui.UpdateDialog
+import io.github.wi_wissen.goldfish.ui.VersionLines
 import io.github.wi_wissen.goldfish.ui.WebAppActions
 import io.github.wi_wissen.goldfish.ui.WebAppScreen
 import io.github.wi_wissen.goldfish.ui.WebAppState
@@ -101,6 +107,7 @@ import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -148,7 +155,7 @@ class ScreenshotTest {
 
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", schoolKey = "SHA256:9xK2vYFh0example0example0example0example00w",
-        model = "samsung SM-X210", accounts = listOf("Frau Müller"), version = "0.1.0", androidVersion = "16", ssid = "Schule",
+        model = "samsung SM-X210", accounts = listOf("Frau Müller"), version = "0.1.0", versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "16", LocalDate.parse("2026-11-05"), UpdateProgress.WAITING, LocalDate.parse("2026-12-30")), ssid = "Schule",
         apps = listOf(
             AppRow("a", "LocalSend", "1.17.0", AppResult.CURRENT), AppRow("b", "GeoGebra", "5.2", AppResult.LOADING),
             AppRow("org.example.app", "org.example.app", null, AppResult.WRONG_SIGNER),
@@ -171,6 +178,12 @@ class ScreenshotTest {
             TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
         ),
     )
+
+    @Test fun versionsOld() = shot("versions-old") {
+        Surface { Box(Modifier.padding(24.dp)) { VersionLines(Versions("Guppy 0.1.0", UpdateProgress.LOADING, "13", LocalDate.parse("2026-01-05"), UpdateProgress.CURRENT, null, LocalDate.parse("2026-02-02")), LocalDate.parse("2027-01-01")) } }
+    }
+    @Test fun updateDialog() = shot("update-dialog") { UpdateDialog("r204-07", {}) { } }
+    @Test fun updateNotice() = shot("update-notice", above { RebootNotice(stringResource(R.string.update_notice)) })
 
     @Test fun start() = shot("start") { StartScreen(start.here(), StartActions()) }
     @Test fun startQuickSettings() = shot("start-quick-settings") {
@@ -369,7 +382,7 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = TABLET_DARK)
     fun controlled() = shot("classroom-controlled-dark", above {
-        RebootNotice(42)
+        RebootNotice(stringResource(R.string.reboot_notice, "42"))
         ViewedPill(true, null) {}
         SignMenu(null, emptySet()) {}
     })
