@@ -1,7 +1,7 @@
 package io.github.wi_wissen.goldfish.ui
 
 import android.text.InputType
-import android.util.Log
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -42,24 +42,28 @@ fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit
         }
     }
     AndroidView({ field }, Modifier.size(1.dp).clearAndSetSemantics { })
-    androidx.compose.runtime.DisposableEffect(field) { Log.i("Guppy", "waker in"); onDispose { Log.i("Guppy", "waker out, token ${field.windowToken}") } }
     LaunchedEffect(field) {
         fun isThere() = ViewCompat.getRootWindowInsets(field)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         val came = withTimeoutOrNull(COME_MS) {
             while (!isThere()) {
                 field.requestFocus()
-                Log.i("Guppy", "waker show ${keyboard?.showSoftInput(field, 0)} active ${keyboard?.isActive(field)} focus ${field.hasWindowFocus()}")
+                keyboard?.showSoftInput(field, 0)
                 delay(ASK_MS)
             }
             delay(ASK_MS) // it is drawn as well
             true
         } == true
+        fun close() {
+            // The window remembers the wish as well. On Android 11 it asked for the keyboard again, seconds after the cover had gone.
+            field.windowInsetsController?.hide(WindowInsets.Type.ime())
+            keyboard?.hideSoftInputFromWindow(field.windowToken, 0) // also takes back a request Android has not answered yet
+        }
         var asked = 0
         do {
-            Log.i("Guppy", "waker came $came there ${isThere()} hide ${keyboard?.hideSoftInputFromWindow(field.windowToken, 0)}") // also takes back a request Android has not answered yet
+            close()
             delay(ASK_MS)
         } while (isThere() && ++asked < GO_TIMES)
-        Log.i("Guppy", "waker done $came there ${isThere()}")
+        close() // a request that was still under way may have renewed the wish
         onDone(came)
     }
     // A window that wants no keyboard lies above it.
