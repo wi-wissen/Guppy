@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.classroom
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -45,6 +46,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.capture.monitors
 import io.github.wi_wissen.goldfish.isDark
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.CoverScreen
@@ -144,10 +146,17 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
      * Only monitors with a picture of their own. The others repeat the tablet and its notes, and a window there would
      * end that. Without the service nobody knows which they are; the lock page comes there as a page of its own then
      * ([AppGraph.showHome]), and no teacher sees the picture of a monitor.
+     *
+     * A cover stays as long as it is wanted: when a reset ends the app below it, Android tells at once that nothing is open
+     * there, but can leave the last picture of that app on the monitor for some seconds.
      */
     private suspend fun followMonitors(wanted: Wanted) {
         if (service == null) return
-        val used = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
+        val open = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
+        val covered = if (!wanted.cover) emptyMap() else {
+            context.getSystemService(DisplayManager::class.java).monitors().associateBy { it.displayId }.filterKeys { it in monitors }
+        }
+        val used = covered + open
         monitors.keys.filter { it !in used }.forEach { monitors.remove(it)?.close() }
         used.forEach { (id, display) ->
             val screen = monitors.getOrPut(id) { Screen(service.createDisplayContext(display), isMonitor = true) }
