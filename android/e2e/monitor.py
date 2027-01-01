@@ -113,7 +113,8 @@ class Teacher:
 
 
 def displays():
-    return {int(it) for it in re.findall(r"mDisplayId=(\d+)", shell("dumpsys display"))} - {0}
+    # The recording of the screen is a display too, but no monitor.
+    return {int(it) for it in re.findall(r'DisplayInfo\{"Overlay[^\n]*?displayId (\d+)', shell("dumpsys display"))}
 
 
 def connect():
