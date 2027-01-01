@@ -9,6 +9,7 @@ import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStore
 import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.setup.qr.QrState
+import io.github.wi_wissen.goldfish.store.AdminRight
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.PasswordHash
@@ -51,7 +52,7 @@ class QrSetupTest {
 
     /** Open settings as the website makes them; sealed ones are in the test of `:config`. */
     private fun open(files: Map<String, String> = emptyMap(), room: String? = null, number: String? = null, role: String = "pupil"): String {
-        val json = JSONObject().put("room", room).put("number", number).put("role", role).put("admin", HASH).put("files", JSONObject(files)).toString().toByteArray()
+        val json = JSONObject().put("room", room).put("number", number).put("role", role).put("admin", HASH).put("main", HASH).put("files", JSONObject(files)).toString().toByteArray()
         val deflater = Deflater(9, true).apply { setInput(json); finish() }
         val packed = ByteArray(json.size + 100).let { it.copyOf(deflater.deflate(it)) }
         return "0." + Base64.getUrlEncoder().withoutPadding().encodeToString(packed)
@@ -87,7 +88,8 @@ class QrSetupTest {
             assertTrue(name, state.finished && state.policiesPending)
             assertEquals(name, "r204-07", config.settings()!!.device.name)
             assertEquals(name, "Schule", config.settings()!!.network!!.wifi!!.ssid)
-            assertTrue(name, PasswordHash.verify(website.getString("password"), config.passwordHash()!!))
+            assertTrue(name, PasswordHash.verify(website.getString("password"), config.passwordHash(AdminRight.ADMIN)!!))
+            assertTrue(name, PasswordHash.verify(website.getString("mainPassword"), config.passwordHash(AdminRight.MAIN)!!))
             assertFalse("nothing staged is left", staged.hasFiles())
         }
     }

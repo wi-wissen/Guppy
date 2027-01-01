@@ -24,11 +24,11 @@ class RightsTest {
     private val graph = ApplicationProvider.getApplicationContext<TestApp>().graph
     private val key: SchoolKey by lazy {
         graph.config.fill(ConfigFile.CLASSROOM to File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText())
-        (graph.config.model(ConfigFile.CLASSROOM) as ClassroomConfig).schoolKey
+        (graph.config.model(ConfigFile.CLASSROOM) as ClassroomConfig).privateKey!!
     }
     private var role: DeviceRole? = DeviceRole.PUPIL
     private var locked = false
-    private var school: SchoolKey? = null
+    private var school: ClassroomConfig? = null
     private var pass: TeacherPermission? = null
     private val rights = Rights({ role }, { locked }, { school }) { pass }
 
@@ -39,7 +39,7 @@ class RightsTest {
 
     @Test
     fun `a guest and a pupil have no rights, a signed-in teacher has them until the permit ends`() {
-        school = key
+        school = ClassroomConfig(key.public, key)
         assertFalse(isTeacher())
         locked = true
         assertFalse("a screen lock makes nobody a teacher", isTeacher())
@@ -62,12 +62,14 @@ class RightsTest {
     @Test
     fun `a teacher's tablet gives them to whoever opens its screen lock`() {
         role = DeviceRole.TEACHER
-        school = key
+        school = ClassroomConfig(key.public, key)
         assertFalse(isTeacher())
         assertNull(rights.permission())
         locked = true
         assertTrue(isTeacher())
         assertNotNull(rights.permission())
+        school = ClassroomConfig(key.public)
+        assertNull("the public half leads no room", rights.permission())
         school = null
         assertTrue("without a classroom too", isTeacher())
         assertEquals(null, rights.permission())

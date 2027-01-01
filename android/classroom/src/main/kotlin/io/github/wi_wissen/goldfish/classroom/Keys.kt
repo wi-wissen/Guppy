@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.config.LockedSchoolKey
 import io.github.wi_wissen.goldfish.config.SchoolKey
+import io.github.wi_wissen.goldfish.config.SchoolPublicKey
+import java.io.IOException
 import java.nio.file.Paths
+import java.security.GeneralSecurityException
 import java.security.KeyPair
 import java.security.PublicKey
 import java.security.SecureRandom
@@ -10,9 +14,12 @@ import java.security.Security
 import java.time.Instant
 import java.util.Base64
 import org.apache.sshd.certificate.OpenSshCertificateBuilder
+import org.apache.sshd.common.NamedResource
+import org.apache.sshd.common.cipher.BuiltinCiphers
 import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.config.keys.OpenSshCertificate
 import org.apache.sshd.common.config.keys.PublicKeyEntry
+import org.apache.sshd.common.config.keys.loader.openssh.kdf.BCryptKdfOptions
 import org.apache.sshd.common.signature.BuiltinSignatures
 import org.apache.sshd.common.util.buffer.ByteArrayBuffer
 import org.apache.sshd.common.util.io.PathUtils
@@ -82,9 +89,49 @@ internal fun SchoolKey.keyPair(): KeyPair {
     return DeviceKey(seed).keyPair
 }
 
-/** The certificate a device shows: [hostKey] signed with the school's key for the device's [name]. */
-internal fun hostCertificate(schoolKey: KeyPair, hostKey: PublicKey, name: String): OpenSshCertificate =
-    OpenSshCertificateBuilder.hostCertificate().publicKey(hostKey).id(name).principals(listOf(name)).sign(schoolKey)
+internal fun SchoolPublicKey.publicKey(): PublicKey {
+    ClassroomCrypto.install()
+    return ed25519(publicBlob.takeLast(32).toByteArray())
+}
+
+/**
+ * The usable key, or null: another [password]. bcrypt is slow on purpose, so call it off the main thread. The bytes of
+ * the password count as they were typed, in UTF-8, as for ssh-keygen.
+ */
+public fun LockedSchoolKey.open(password: String): SchoolKey? {
+    if (password.isEmpty()) return null
+    ClassroomCrypto.install()
+    return try {
+        synchronized(BCryptKdfOptions::class.java) {
+            // The library stops at 255. How many a file may ask for was checked when it was read.
+            BCryptKdfOptions.setMaxAllowedRounds(MAX_ROUNDS)
+            val kdf = BCryptKdfOptions().apply { initialize(BCryptKdfOptions.NAME, kdfOptions) }
+            opened(kdf.decodePrivateKeyBytes(null, NamedResource.ofName("school key"), BuiltinCiphers.aes256ctr, encrypted, password))
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: GeneralSecurityException) {
+        null
+    }
+}
+
+private const val MAX_ROUNDS = 1000
+
+/** The certificate with which a tablet proves its name: its [DeviceKey], signed with the school's key. */
+public object HostCertificate {
+    /** "ssh-ed25519-cert-v01@openssh.com AAAA…" for [name], without an end. */
+    public fun sign(school: SchoolKey, hostKey: DeviceKey, name: String): String = PublicKeyEntry.toString(
+        OpenSshCertificateBuilder.hostCertificate().publicKey(hostKey.keyPair.public).id(name).principals(listOf(name)).sign(school.keyPair()),
+    )
+
+    /** Whether [certificate] is for exactly this key and [name], signed by the [school] and without an end. */
+    public fun isValid(certificate: String, school: SchoolPublicKey, hostKey: DeviceKey, name: String): Boolean {
+        val parsed = parseCertificate(certificate) ?: return false
+        return certificateProblem(parsed, OpenSshCertificate.Type.HOST, school.publicKey(), name) == null &&
+            parsed.principals.toList() == listOf(name) && parsed.validUntil() == null &&
+            KeyUtils.compareKeys(parsed.certPubKey, hostKey.keyPair.public)
+    }
+}
 
 /**
  * Why [certificate] is not good for [principal], or null. Everything is checked here again, whatever the SSH

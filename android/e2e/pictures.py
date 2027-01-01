@@ -359,7 +359,7 @@ def procraft(name):
 names = sys.argv[1:] or list(APPS)
 wanted = {APPS[name] for name in names}
 others = standard_without(*(LISTED[name] for name in names))
-set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"}, "android.json": {"remove": others}}, os.environ["GUPPY_APK"], standard=True)
+set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}, "android.json": {"remove": others}}, os.environ["GUPPY_APK"], standard=True)
 until(reset_done, 180)
 before = state().get("reset_time")
 if not check("the apps are there", until(lambda: wanted <= {it.removeprefix("package:") for it in shell("pm list packages --user 0").split()}, 1200), shell("logcat -d -s Guppy:* | tail -20")):

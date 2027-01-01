@@ -192,6 +192,7 @@ if check("sign-in", answer == "ok", answer):
     check("a drive opens in Android's file app", until(lambda: tablet.on_top("documentsui")), shell("dumpsys activity activities | grep ResumedActivity"))
     check("with the files of the person", tablet.sees("Aufsatz.txt") and tablet.find("Physik"), tablet.said())
     tablet.shot("06-files-android")
+    tablet.sees("Search", "Suchen", "Suche")  # the bar at the top can come after the files
     search = next((it for it in ("Search", "Suchen", "Suche") if tablet.find(it)), None)
     if check("and a search", search, tablet.said()):
         tablet.tap(search)

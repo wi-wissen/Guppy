@@ -12,16 +12,21 @@ import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.CaptureDemand
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
+import io.github.wi_wissen.goldfish.classroom.DeviceKey
+import io.github.wi_wissen.goldfish.classroom.HostCertificate
 import io.github.wi_wissen.goldfish.classroom.PupilService
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.Sign
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.reset.ResetState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +92,77 @@ class PupilTest {
         graph.kiosk.endTemporary()
         until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty } }
     }
+
+    private fun school() = graph.config.model(ConfigFile.CLASSROOM) as ClassroomConfig
+
+    @Test
+    fun `without a school server the tablet signs once and forgets the private key`() {
+        setUp(DEVICE_JSON)
+        val key = school().privateKey!!
+        graph.pupil.refresh()
+        assertNull("the private key is gone", school().privateKey)
+        assertFalse("PRIVATE" in graph.config.raw(ConfigFile.CLASSROOM)!!.decodeToString())
+        val proof = graph.certificate.current()!!
+        assertEquals(key.public, proof.school)
+        until("the service starts") { graph.pupil.service.value != null }
+
+        // Another name: no certificate, no classroom, until the file comes once more.
+        assertTrue(graph.editor.setDevice("r204", "08", teacher = false).isEmpty())
+        graph.pupil.refresh()
+        assertNull(graph.certificate.current())
+        until("the service ends") { graph.pupil.service.value == null }
+        assertFalse("a certificate for the old name", graph.certificate.keep(proof.certificate))
+        val other = """{"version": 1, "private_key": "x"}"""
+        assertTrue(graph.editor.setSchoolKey(other.toByteArray()).isNotEmpty())
+        assertTrue(graph.editor.setSchoolKey(this.key.toByteArray()).isEmpty())
+        graph.pupil.refresh()
+        assertNull(school().privateKey)
+        until("the service is back") { graph.pupil.service.value != null }
+
+        // The same tablet back under its old name: that certificate was replaced.
+        assertTrue(graph.editor.setDevice("r204", "07", teacher = false).isEmpty())
+        graph.pupil.refresh()
+        assertNull(graph.certificate.current())
+    }
+
+    @Test
+    fun `with a school server the tablet needs only the certificate`() {
+        val signer = school(key).privateKey!!
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.CLASSROOM to ClassroomConfig(signer.public).toBytes().decodeToString())
+        graph.pupil.refresh()
+        assertNull("nothing to prove its name with", graph.pupil.service.value)
+        assertNull(graph.certificate.current())
+        for ((what, wrong) in mapOf(
+            "another name" to HostCertificate.sign(signer, graph.config.deviceKey(), "r204-08"),
+            "another tablet" to HostCertificate.sign(signer, DeviceKey.generate(), "r204-07"),
+            "nothing" to "",
+        )) assertFalse(what, graph.certificate.keep(wrong))
+        assertTrue(graph.certificate.keep(HostCertificate.sign(signer, graph.config.deviceKey(), "r204-07")))
+        graph.pupil.refresh()
+        until("the service starts") { graph.pupil.service.value != null }
+        val first = graph.pupil.service.value
+
+        // The school has made a new key: the old certificate counts no more.
+        graph.config.put(ConfigFile.CLASSROOM, OTHER_SCHOOL.toByteArray())
+        graph.pupil.refresh()
+        assertNull(graph.certificate.current())
+        until("nobody of the old school gets in") { graph.pupil.service.value !== first }
+    }
+
+    @Test
+    fun `a teacher tablet keeps the usable key, as a pupil tablet it gives it away`() {
+        setUp(TEACHER_JSON)
+        graph.pupil.refresh()
+        assertNotNull(school().privateKey)
+        assertNull(graph.certificate.current())
+        assertTrue(graph.editor.setDevice("r204", "00", teacher = false).isEmpty())
+        graph.pupil.refresh()
+        assertNull(school().privateKey)
+        assertNotNull(graph.certificate.current())
+    }
+
+    private fun school(text: String) = GoldfishConfig.parse(ConfigFile.CLASSROOM, text.toByteArray()).getOrNull() as ClassroomConfig
 
     @Suppress("DEPRECATION") // the way Android itself leaves the state of the battery behind
     private fun power(screenOn: Boolean, plugged: Boolean, action: String) {
@@ -188,5 +264,9 @@ class PupilTest {
         assertNull(graph.teacher.open())
         device.isScreenLockSet = true
         assertTrue(graph.teacher.isAvailable)
+    }
+
+    private companion object {
+        const val OTHER_SCHOOL = """{"version": 1, "school_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f"}"""
     }
 }

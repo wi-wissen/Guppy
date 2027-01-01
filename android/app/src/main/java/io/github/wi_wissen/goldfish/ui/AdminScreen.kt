@@ -105,12 +105,35 @@ enum class AdminSection(@StringRes val title: Int) {
 data class AppRow(val packageName: String, val label: String, val version: String?, val result: AppResult?)
 data class KioskChoice(val packageName: String, val label: String)
 
+/** Whether this tablet can be seen in the classroom, or lead it. */
+enum class ClassroomKey {
+    /** No school key at all. */
+    OFF,
+    READY,
+
+    /** The school server has not signed the certificate yet. */
+    WAITING,
+
+    /** Without a school server only classroom.json helps. */
+    NEEDS_KEY,
+
+    /** A teacher tablet with the locked key of the server: "Klassenraum" asks for the admin password once. */
+    LOCKED,
+}
+
 data class AdminState(
+    /** Opened with the main password. With the admin password the rest stays visible and says why it is closed. */
+    val hasMain: Boolean = true,
     val name: String = "",
     val room: String = "",
     val number: String = "",
     val teacher: Boolean = false,
     val schoolKey: String? = null,
+    val classroom: ClassroomKey = ClassroomKey.READY,
+    /** Why the school server signs nothing, for [ClassroomKey.WAITING]. */
+    val refused: String? = null,
+    /** There is no school server, and the private key is given away: a new name or role needs classroom.json again. */
+    val renamedNeedsKey: Boolean = false,
     val model: String = "",
     val version: String = "",
     val androidVersion: String = "",
@@ -166,6 +189,12 @@ data class ServerView(val name: String? = null, val code: String = "", val probl
 /** Everything that stores something returns the problem as text, or null when it worked. */
 interface AdminActions {
     fun close() = Unit
+
+    /** Back to the page of the password, for the main one. */
+    fun askMain() = Unit
+
+    /** classroom.json from a file. */
+    fun chooseKey() = Unit
     suspend fun saveDevice(room: String, number: String, teacher: Boolean): String? = null
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
@@ -203,7 +232,7 @@ sealed interface LoginMessage {
 }
 
 @Composable
-fun LoginScreen(checking: Boolean, message: LoginMessage?, onCancel: () -> Unit, onOpen: (String) -> Unit) {
+fun LoginScreen(checking: Boolean, message: LoginMessage?, main: Boolean, onMain: (Boolean) -> Unit, onCancel: () -> Unit, onOpen: (String) -> Unit) {
     // Not saveable on purpose: the password must not land in the saved state of the activity.
     var password by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -227,7 +256,7 @@ fun LoginScreen(checking: Boolean, message: LoginMessage?, onCancel: () -> Unit,
             PasswordField(
                 password,
                 { password = it },
-                stringResource(R.string.login_password),
+                stringResource(if (main) R.string.login_main_password else R.string.login_password),
                 Modifier.focusRequester(focus).widthIn(max = 420.dp).fillMaxWidth(),
                 error = when (message) {
                     is LoginMessage.Wait -> stringResource(R.string.login_wait, message.time)
@@ -242,6 +271,9 @@ fun LoginScreen(checking: Boolean, message: LoginMessage?, onCancel: () -> Unit,
                     if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Text(stringResource(R.string.login_open))
                 }
+            }
+            TextButton({ password = ""; onMain(!main) }, Modifier.padding(top = 12.dp), enabled = !checking) {
+                Text(stringResource(if (main) R.string.login_with_admin else R.string.login_with_main))
             }
         }
     }
@@ -362,11 +394,24 @@ private fun Page(section: AdminSection, state: AdminState, actions: AdminActions
             AdminSection.WIFI -> WifiPage(state, actions, messages)
             AdminSection.APPS -> AppsPage(state, actions)
             AdminSection.KIOSK -> KioskPage(state, actions, messages)
-            AdminSection.USERS -> UsersPage(state.accounts, actions, messages)
-            AdminSection.SERVER -> ServerPage(state.server, actions)
+            AdminSection.USERS -> UsersPage(state.accounts, state.hasMain, actions, messages)
+            AdminSection.SERVER -> ServerPage(state.server, state.hasMain, actions)
             AdminSection.PROTECTION -> ProtectionPage(state, actions)
             AdminSection.TEST -> TestPage(state, actions)
             AdminSection.MANAGEMENT -> ManagementPage(state, actions, messages)
+        }
+    }
+}
+
+/** What only the main password opens stays visible. This says why it does not react, and leads to the password. */
+@Composable
+internal fun NeedsMain(hasMain: Boolean, actions: AdminActions) {
+    if (hasMain) return
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(20.dp)) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Lock, null, Modifier.size(20.dp))
+            Text(stringResource(R.string.needs_main_note), Modifier.weight(1f).padding(horizontal = 12.dp))
+            TextButton(actions::askMain, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) { Text(stringResource(R.string.needs_main_enter)) }
         }
     }
 }
@@ -376,14 +421,24 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
+    NeedsMain(state.hasMain, actions)
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, state.hasMain, actions)
+    ClassroomRow(state, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true, keyboardOptions = ExactName)
-            OutlinedTextField(number, { number = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_number)) }, singleLine = true, keyboardOptions = ExactName)
+            OutlinedTextField(room, { room = it }, Modifier.weight(1f), enabled = state.hasMain, label = { Text(stringResource(R.string.device_room)) }, singleLine = true, keyboardOptions = ExactName)
+            OutlinedTextField(number, { number = it }, Modifier.weight(1f), enabled = state.hasMain, label = { Text(stringResource(R.string.device_number)) }, singleLine = true, keyboardOptions = ExactName)
         }
-        SwitchRow(stringResource(R.string.device_teacher), stringResource(R.string.device_teacher_hint), teacher) { teacher = it }
-        SaveRow(room != state.room || number != state.number || teacher != state.teacher, messages) {
+        SwitchRow(stringResource(R.string.device_teacher), stringResource(R.string.device_teacher_hint), teacher, state.hasMain) { teacher = it }
+        if (state.renamedNeedsKey && state.hasMain && (room != state.room || number != state.number || teacher != state.teacher)) {
+            Text(
+                stringResource(R.string.classroom_rename_hint),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        SaveRow(state.hasMain && (room != state.room || number != state.number || teacher != state.teacher), messages) {
             actions.saveDevice(room, number, teacher)
         }
     }
@@ -412,6 +467,25 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     }
 }
 
+/** Only if something is missing for the classroom. */
+@Composable
+private fun ClassroomRow(state: AdminState, actions: AdminActions) {
+    val text = when (state.classroom) {
+        ClassroomKey.OFF, ClassroomKey.READY -> return
+        ClassroomKey.WAITING -> state.refused ?: stringResource(R.string.classroom_waiting)
+        ClassroomKey.NEEDS_KEY -> stringResource(R.string.classroom_needs_key)
+        ClassroomKey.LOCKED -> stringResource(R.string.classroom_locked)
+    }
+    Group {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { StatusRow(stringResource(R.string.classroom), text, false) }
+            if (state.classroom == ClassroomKey.NEEDS_KEY) {
+                OutlinedButton(actions::chooseKey, Modifier.padding(end = 16.dp), enabled = state.hasMain) { Text(stringResource(R.string.classroom_choose_key)) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun WifiPage(state: AdminState, actions: AdminActions, messages: SnackbarHostState) {
     var ssid by rememberSaveable(state.ssid) { mutableStateOf(state.ssid) }
@@ -421,22 +495,23 @@ private fun WifiPage(state: AdminState, actions: AdminActions, messages: Snackba
     // Another network cannot use the stored password.
     val keeps = state.ssid.isNotEmpty() && ssid == state.ssid && !state.wifiOpen
     Text(stringResource(R.string.wifi_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    NeedsMain(state.hasMain, actions)
     Group {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(ssid, { ssid = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.wifi_name)) }, singleLine = true, keyboardOptions = ExactName)
+            OutlinedTextField(ssid, { ssid = it }, Modifier.fillMaxWidth(), enabled = state.hasMain, label = { Text(stringResource(R.string.wifi_name)) }, singleLine = true, keyboardOptions = ExactName)
             PasswordField(
                 password,
                 { password = it },
                 stringResource(R.string.wifi_password),
                 Modifier.fillMaxWidth(),
                 hint = if (keeps && !open) stringResource(R.string.wifi_password_keep) else null,
-                enabled = !open,
+                enabled = !open && state.hasMain,
             )
         }
-        SwitchRow(stringResource(R.string.wifi_open), null, open) { open = it }
-        SwitchRow(stringResource(R.string.wifi_hidden), null, hidden) { hidden = it }
+        SwitchRow(stringResource(R.string.wifi_open), null, open, state.hasMain) { open = it }
+        SwitchRow(stringResource(R.string.wifi_hidden), null, hidden, state.hasMain) { hidden = it }
         val changed = ssid != state.ssid || open != state.wifiOpen || hidden != state.wifiHidden || password.isNotEmpty()
-        SaveRow(changed && ssid.isNotEmpty() && (open || keeps || password.isNotEmpty()), messages) {
+        SaveRow(state.hasMain && changed && ssid.isNotEmpty() && (open || keeps || password.isNotEmpty()), messages) {
             val problem = actions.saveWifi(ssid, if (open) "" else password.ifEmpty { null }, hidden)
             if (problem == null) password = ""
             problem
@@ -538,7 +613,7 @@ private fun KioskPage(state: AdminState, actions: AdminActions, messages: Snackb
 }
 
 @Composable
-private fun ServerPage(server: ServerView, actions: AdminActions) {
+private fun ServerPage(server: ServerView, hasMain: Boolean, actions: AdminActions) {
     var address by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -554,13 +629,14 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
         }
     }
     Text(stringResource(if (server.name == null) R.string.server_none_hint else R.string.server_admin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    NeedsMain(hasMain, actions)
     if (server.name != null) {
         if (server.keepsOldPassword) Text(stringResource(R.string.server_old_password), color = MaterialTheme.colorScheme.error)
         Group {
             StatusRow(stringResource(R.string.server_connected, server.name), server.problem, server.problem == null)
             InfoRow(stringResource(R.string.server_code), server.code)
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-                OutlinedButton({ work { actions.unpairServer() } }, enabled = !busy) { Text(stringResource(R.string.server_disconnect)) }
+                OutlinedButton({ work { actions.unpairServer() } }, enabled = !busy && hasMain) { Text(stringResource(R.string.server_disconnect)) }
                 Button({ work { actions.syncServer() } }, enabled = !busy) { Text(stringResource(R.string.server_sync)) }
             }
         }
@@ -573,6 +649,7 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
                 address,
                 { address = it; problem = null },
                 Modifier.fillMaxWidth(),
+                enabled = hasMain,
                 label = { Text(stringResource(R.string.server_address)) },
                 singleLine = true,
                 isError = problem != null && code == null,
@@ -586,7 +663,7 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
                         code = found
                         problem = text
                     }
-                }, enabled = !busy && address.isNotBlank()) { Text(stringResource(R.string.server_connect)) }
+                }, enabled = !busy && hasMain && address.isNotBlank()) { Text(stringResource(R.string.server_connect)) }
             }
         }
     }
@@ -599,7 +676,7 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(shown, style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(R.string.server_compare))
-                    PasswordField(password, { password = it }, stringResource(R.string.login_password), Modifier.fillMaxWidth(), error = problem, enabled = !busy)
+                    PasswordField(password, { password = it }, stringResource(R.string.server_main_password), Modifier.fillMaxWidth(), error = problem, enabled = !busy)
                 }
             },
             confirmButton = {
@@ -618,14 +695,14 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
 }
 
 @Composable
-private fun MissingRights(rights: List<MissingRight>, actions: AdminActions) {
+private fun MissingRights(rights: List<MissingRight>, hasMain: Boolean, actions: AdminActions) {
     if (rights.isEmpty()) return
     Group {
         rights.forEach { right ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { StatusRow(stringResource(right.title), stringResource(right.hint), false) }
                 if (right.canAsk) {
-                    OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.right_allow)) }
+                    OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp), enabled = hasMain) { Text(stringResource(R.string.right_allow)) }
                 }
             }
         }
@@ -634,7 +711,8 @@ private fun MissingRights(rights: List<MissingRight>, actions: AdminActions) {
 
 @Composable
 private fun ProtectionPage(state: AdminState, actions: AdminActions) {
-    MissingRights(state.missing, actions)
+    NeedsMain(state.hasMain, actions)
+    MissingRights(state.missing, state.hasMain, actions)
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
         state.settingsGaps?.let { gaps ->
@@ -657,7 +735,7 @@ private fun ProtectionPage(state: AdminState, actions: AdminActions) {
         )
     }
     Group {
-        SwitchRow(stringResource(R.string.usb_open), stringResource(R.string.usb_open_hint), state.usbOpen, actions::setUsbOpen)
+        SwitchRow(stringResource(R.string.usb_open), stringResource(R.string.usb_open_hint), state.usbOpen, state.hasMain, actions::setUsbOpen)
     }
     Group {
         val reset = state.lastReset
@@ -739,16 +817,19 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
         ActionRow(stringResource(R.string.management_reset), stringResource(R.string.management_reset_hint)) {
             OutlinedButton({ resetting = true }) { Text(stringResource(R.string.start_reset)) }
         }
-        ActionRow(stringResource(R.string.management_settings), stringResource(R.string.management_settings_hint, SettingsGuard.OPEN_MINUTES)) {
-            OutlinedButton(actions::openSettings) { Text(stringResource(R.string.login_open)) }
-        }
         ActionRow(stringResource(R.string.management_reboot), stringResource(R.string.management_reboot_hint)) {
             OutlinedButton(actions::reboot) { Text(stringResource(R.string.management_reboot)) }
         }
     }
+    NeedsMain(state.hasMain, actions)
+    Group {
+        ActionRow(stringResource(R.string.management_settings), stringResource(R.string.management_settings_hint, SettingsGuard.OPEN_MINUTES)) {
+            OutlinedButton(actions::openSettings, enabled = state.hasMain) { Text(stringResource(R.string.login_open)) }
+        }
+    }
     Group {
         ActionRow(stringResource(R.string.management_remove), stringResource(R.string.management_remove_hint)) {
-            OutlinedButton({ removing = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            OutlinedButton({ removing = true }, enabled = state.hasMain, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(R.string.remove))
             }
         }
@@ -822,16 +903,16 @@ private fun StatusRow(title: String, text: String?, ok: Boolean?) {
 }
 
 @Composable
-private fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, hint: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(title)
             if (hint != null) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
-        Switch(checked, null)
+        Switch(checked, null, enabled = enabled)
     }
 }
 

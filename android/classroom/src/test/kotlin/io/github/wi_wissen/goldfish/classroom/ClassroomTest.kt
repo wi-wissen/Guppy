@@ -516,7 +516,7 @@ class ClassroomTest {
             org.apache.sshd.certificate.OpenSshCertificateBuilder.userCertificate().publicKey(key.keyPair.public).id("anna")
                 .principals(listOf(CERT_PRINCIPAL)).validBefore(Instant.now().plusSeconds(6)).sign(school.keyPair()),
         )
-        val teacher = teacher(TeacherPermission.WithCertificate(key, line, school.publicKeyLine()))
+        val teacher = teacher(TeacherPermission.WithCertificate(key, line, school.public.line))
         teacher.device(pupil.name)
         eventually("the end", 10) { teacher.state.value.takeIf { it.permissionEnded && it.devices.none { device -> device.connection == Connection.CONNECTED } } }
         eventually("the device knows it") { pupil.service.state.value.takeIf { !it.connected } }

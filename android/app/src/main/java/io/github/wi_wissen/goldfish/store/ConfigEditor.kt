@@ -1,9 +1,11 @@
 package io.github.wi_wissen.goldfish.store
 
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.ConfigResult
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.Problem
+import io.github.wi_wissen.goldfish.config.ProblemCode
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,6 +42,27 @@ class ConfigEditor(private val store: ConfigStore) {
         val kiosk = JSONObject().put("enabled", enabled).put("packages", JSONArray(packages))
         if (addresses.isNotEmpty()) kiosk.put("web_apps", JSONArray(addresses))
         put("kiosk", kiosk)
+    }
+
+    /**
+     * The key of the setup once more, for a tablet that has given its own away. With another key than the one the school
+     * server hands out, this tablet would belong to nobody.
+     */
+    fun setSchoolKey(content: ByteArray): List<Problem> {
+        val result = GoldfishConfig.parseForSetup(ConfigFile.CLASSROOM, content)
+        if (result is ConfigResult.Invalid) return result.problems
+        val sent = (result.getOrNull() as ClassroomConfig)
+        val held = store.model(ConfigFile.CLASSROOM) as? ClassroomConfig
+        if (held != null && held.publicKey != sent.publicKey) {
+            return listOf(
+                Problem(
+                    ConfigFile.CLASSROOM.fileName, 0, ProblemCode.VALUE,
+                    "this is not the key of your school.", "das ist nicht der Schlüssel deiner Schule.",
+                ),
+            )
+        }
+        store.put(ConfigFile.CLASSROOM, ClassroomConfig(sent.publicKey, sent.privateKey, held?.lockedKey).toBytes())
+        return emptyList()
     }
 
     private fun change(file: ConfigFile, edit: JSONObject.() -> Unit): List<Problem> {

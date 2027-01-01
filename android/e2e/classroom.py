@@ -268,6 +268,12 @@ def monitor():
         # The recording of the screen is a display too, but no monitor.
         return set(re.findall(r'DisplayInfo\{"Overlay[^\n]*?displayId (\d+)', shell("dumpsys display")))
 
+    def apps():
+        """The pages of apps on the monitor. Without one it repeats the tablet, and what covers that."""
+        return [name[1] for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]
+                if (name := re.search(r"Window\{\w+ u\d+ ([\w.]+/[\w.$]+)", window.splitlines()[0]))
+                and re.search(rf"mDisplayId={number}\b", window) and "mHasSurface=true" in window and not name[1].startswith(APP)]
+
     def overlays():
         """(display, width, height) of every window that this app has put above the others."""
         return [(display, right - left, bottom - top) for name, display, (left, top, right, bottom) in windows() if name.split()[0] in ("note", "picture", "cover", "card")]
@@ -367,11 +373,24 @@ def monitor():
     control.send(cmd="show", mode="")
     check("and goes away", until(lambda: not there(1280, 600), 30), overlays())
 
+    # The reset ends the app on the monitor, often within a second. From then on there is nothing to cover.
+    check("an app is on the monitor before a reset", until(apps), overlays())
     control.send(cmd="reset")
-    check("the cover of a reset is on the monitor", until(lambda: there(1280, 600), 15), overlays())
-    check("until the reset has ended", until(lambda: not inside("resetting") and not there(1280, 600), 120), overlays())
+    # The order needs a moment to arrive, and before that the app is there for good reason.
+    check("the reset with a monitor begins", until(lambda: inside("resetting"), 15), inside())
+    check("during a reset no app is uncovered on the monitor", until(lambda: not apps() or there(1280, 600), 15), (apps(), overlays()))
+    uncovered = []
+
+    def ended():
+        if (found := apps()) and not there(1280, 600) and apps():
+            uncovered.append(found)
+        return not inside("resetting") and not there(1280, 600)
+
+    check("until the reset has ended", until(ended, 120) and not uncovered, (uncovered, overlays()))
 
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
+    # The lock stops an app that is just opening. This one has to be there, for the moment when the monitor is unplugged.
+    check("an app is open on it again", until(lambda: apps() and not time.sleep(2) and apps(), 30), overlays())
     control.send(cmd="lock")
     check("locked once more", until(lambda: there(1280, 600)) and until(lambda: inside("lock_task") == 1), overlays())
     unplug()
@@ -643,6 +662,13 @@ def recording(on):
     return until(lambda: inside("recording") == on, 30)
 
 
+def typed(text):
+    """One letter after the other, as a person does. Android's keyboard sleeps after the recording was asked for, wakes up
+    with the next letter, and letters within the same few milliseconds can overtake each other there."""
+    for letter in text:
+        shell(f"input text {letter}")
+
+
 # Somebody is typing when the teacher starts and stops to watch.
 check("nobody records any more", recording(False), control.state)
 shell(f"am start -n {APP}/.E2eFieldActivity")
@@ -650,13 +676,14 @@ if check("the test page is open again", until(lambda: on_top("E2eFieldActivity")
     time.sleep(2)
     shell(f"input tap {view.width // 2} {int(view.height * 0.18)}")
     time.sleep(2)
-    shell("input text before")
+    typed("before")
     started = recording(True) and control.becomes("picture", "ok")
     time.sleep(2)
-    shell("input text during")
+    typed("during")
     stopped = recording(False)
     time.sleep(2)
-    shell("input text after; input keyevent ENTER")
+    typed("after")
+    shell("input keyevent ENTER")
     check("typing goes on while a recording starts and ends", started and stopped and until(lambda: inside("sent") == "beforeduringafter"), (started, stopped, inside("sent")))
 shell("input keyevent HOME")
 check("recording again", recording(True) and control.becomes("picture", "ok"), control.state)

@@ -26,7 +26,7 @@ with open(key, encoding="utf-8") as f:
     private = f.read()
 FILES = {
     "device.json": {"room": "e2e", "number": "01"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
     "classroom.json": {"private_key": private},
     # It may notify, and pupils see that. The address belongs to nobody, the app is installed already.

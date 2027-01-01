@@ -28,6 +28,14 @@ class DeviceSettings(
     val netdrives: NetdrivesConfig? = null,
 )
 
+/** Whose password somebody has: the admin password is for teaching, the main password for everything. */
+enum class AdminRight { ADMIN, MAIN }
+
+/** What a tablet keeps of its two passwords. */
+class PasswordHashes(val admin: String, val main: String) {
+    override fun toString() = "PasswordHashes(<hidden>)"
+}
+
 /** A start screen that an admin has arranged on this tablet. */
 enum class Arranged(internal val fileName: String) {
     IN_FORCE("home.arranged"),
@@ -38,18 +46,18 @@ enum class Arranged(internal val fileName: String) {
 
 /**
  * The configuration in force. Every file is encrypted, the wallpaper is a plain picture and the
- * admin password exists only as a hash.
+ * two passwords exist only as hashes.
  */
 class ConfigStore(private val dir: File, private val box: SecretBox) {
     private val lock = Any()
     private var cached: DeviceSettings? = null
 
     val wallpaper: File get() = File(dir, "wallpaper")
-    private val passwordFile get() = AtomicFile(File(dir, "admin.hash"))
+    private fun passwordFile(right: AdminRight) = AtomicFile(File(dir, if (right == AdminRight.ADMIN) "admin.hash" else "main.hash"))
 
     /** Replaces the whole configuration. [files] must not contain `admin.json`. */
-    fun replace(files: Map<ConfigFile, ByteArray>, wallpaperSource: File?, passwordHash: String) {
-        require(ConfigFile.ADMIN !in files) { "the admin password is stored as a hash only" }
+    fun replace(files: Map<ConfigFile, ByteArray>, wallpaperSource: File?, passwords: PasswordHashes) {
+        require(ConfigFile.ADMIN !in files) { "the passwords are stored as hashes only" }
         synchronized(lock) {
             dir.mkdirs()
             cached = null
@@ -65,7 +73,8 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
                 wallpaperSource.copyTo(temporary, overwrite = true)
                 if (!temporary.renameTo(wallpaper)) throw IOException("wallpaper not replaced")
             }
-            passwordFile.write(passwordHash.toByteArray())
+            passwordFile(AdminRight.ADMIN).write(passwords.admin.toByteArray())
+            passwordFile(AdminRight.MAIN).write(passwords.main.toByteArray())
             Arranged.entries.forEach { AtomicFile(arrangedFile(it)).delete() }
         }
     }
@@ -97,10 +106,11 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
 
     /**
      * Changed settings of the school server, already checked. The wallpaper goes with desktop.json. A null
-     * [passwordHash] leaves the admin password as it is.
+     * [adminHash] or [mainHash] leaves that password as it is.
      */
-    fun take(files: Map<ConfigFile, ByteArray>, picture: ByteArray?, passwordHash: String?) = synchronized(lock) {
-        if (passwordHash != null) passwordFile.write(passwordHash.toByteArray())
+    fun take(files: Map<ConfigFile, ByteArray>, picture: ByteArray?, adminHash: String? = null, mainHash: String? = null) = synchronized(lock) {
+        if (adminHash != null) passwordFile(AdminRight.ADMIN).write(adminHash.toByteArray())
+        if (mainHash != null) passwordFile(AdminRight.MAIN).write(mainHash.toByteArray())
         files.filterKeys { it != ConfigFile.ADMIN }.forEach { (file, content) -> put(file, content) }
         if (ConfigFile.DESKTOP in files) {
             if (picture == null) wallpaper.delete() else AtomicFile(wallpaper).write(picture)
@@ -112,7 +122,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
         dir.deleteRecursively()
     }
 
-    fun passwordHash(): String? = synchronized(lock) { passwordFile.readOrNull()?.decodeToString() }
+    fun passwordHash(right: AdminRight): String? = synchronized(lock) { passwordFile(right).readOrNull()?.decodeToString() }
 
     /** The content of one file. Never show or log it. */
     internal fun raw(file: ConfigFile): ByteArray? = synchronized(lock) {

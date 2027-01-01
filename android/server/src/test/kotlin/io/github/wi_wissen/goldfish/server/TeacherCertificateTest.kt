@@ -8,6 +8,7 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomSettings
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.HostCertificate
 import io.github.wi_wissen.goldfish.classroom.JpegCodec
 import io.github.wi_wissen.goldfish.classroom.PupilConfig
 import io.github.wi_wissen.goldfish.classroom.PupilDevice
@@ -67,7 +68,7 @@ class TeacherCertificateTest {
     private fun schoolKey(file: File): SchoolKey {
         val quoted = file.readText().replace("\n", "\\n")
         val config = GoldfishConfig.parse(ConfigFile.CLASSROOM, """{"version": 1, "private_key": "$quoted"}""".toByteArray()).getOrNull()
-        return (config as ClassroomConfig).schoolKey
+        return (config as ClassroomConfig).privateKey!!
     }
 
     // The constructors for the loopback interface are internal to :classroom; its tests use them too.
@@ -94,20 +95,24 @@ class TeacherCertificateTest {
         val stranger = schoolKey(SchoolServerProcess.schoolKey(temporary.newFolder()))
         SchoolServerProcess(schoolKey = keyFile).use { server ->
             val sync = ServerSync(DeviceIdentity("abc123", "$room-lehrer")) { emptyList() }
-            val pairing = sync.pair(ServerState.EMPTY, sync.inspect(server.address), server.adminPassword.toCharArray()).pairing!!
+            val pairing = sync.pair(ServerState.EMPTY, sync.inspect(server.address), server.mainPassword.toCharArray()).pairing!!
             val (name, password) = server.person("dora")
             val session = (SchoolAccount(pairing).signIn(name, password) as SignIn.Active).session
             val key = DeviceKey.generate()
             val certificate = session.teacherCertificate(key.publicKeyLine)!!
-            val permission = TeacherPermission.WithCertificate(key, certificate.text, school.publicKeyLine())
+            val permission = TeacherPermission.WithCertificate(key, certificate.text, school.public.line)
             assertEquals(certificate.validUntil, permission.validUntil)
 
             val own = Tablet()
             val other = Tablet()
-            fun pupil(seat: String, of: SchoolKey, device: Tablet) =
-                pupilTablet(PupilConfig("$room-$seat", room, seat, of, DeviceKey.generate(), "1", port = 0), device)
-            pupil("01", school, own).use { first ->
-                pupil("02", stranger, other).use { second ->
+            // The tablet of this school has its certificate from the server and never sees the private key.
+            val tablet = ServerSync(DeviceIdentity("def456", "$room-01")) { emptyList() }
+            val paired = tablet.pair(ServerState.EMPTY, tablet.inspect(server.address), server.mainPassword.toCharArray())
+            val hostKey = DeviceKey.generate()
+            val signed = tablet.hostCertificate(paired, hostKey.publicKeyLine, Inventory(room, "01"))
+            val strange = DeviceKey.generate()
+            pupilTablet(PupilConfig("$room-01", room, "01", school.public, hostKey, signed, "1", port = 0), own).use { first ->
+                pupilTablet(PupilConfig("$room-02", room, "02", stranger.public, strange, HostCertificate.sign(stranger, strange, "$room-02"), "1", port = 0), other).use { second ->
                     first.start()
                     second.start()
                     teacherTablet(ClassroomSettings(permission, "$room-lehrer", room)).use { classroom ->

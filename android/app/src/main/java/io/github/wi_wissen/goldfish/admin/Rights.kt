@@ -1,8 +1,9 @@
 package io.github.wi_wissen.goldfish.admin
 
 import io.github.wi_wissen.goldfish.classroom.TeacherPermission
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.DeviceRole
-import io.github.wi_wissen.goldfish.config.SchoolKey
+import io.github.wi_wissen.goldfish.config.SchoolPublicKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,9 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
 class Rights(
     private val role: () -> DeviceRole?,
     private val isScreenLockSet: () -> Boolean,
-    private val schoolKey: () -> SchoolKey?,
+    private val school: () -> ClassroomConfig?,
     /** The permission of the person who is signed in, null without one that is valid at this moment. */
-    private val signedIn: (SchoolKey) -> TeacherPermission?,
+    private val signedIn: (SchoolPublicKey) -> TeacherPermission?,
 ) {
     val isTeachersDevice: Boolean get() = role() == DeviceRole.TEACHER
 
@@ -37,8 +38,9 @@ class Rights(
 
     /** What the devices of a room are shown. Asked anew each time, so one that has ended opens nothing. */
     fun permission(): TeacherPermission? {
-        val key = schoolKey() ?: return null
+        val school = school() ?: return null
+        if (!isTeachersDevice) return signedIn(school.publicKey)
         // Whoever finds a teacher's tablet without a screen lock would lead the room.
-        return if (isTeachersDevice) TeacherPermission.WithSchoolKey(key).takeIf { isScreenLockSet() } else signedIn(key)
+        return school.privateKey?.takeIf { isScreenLockSet() }?.let(TeacherPermission::WithSchoolKey)
     }
 }

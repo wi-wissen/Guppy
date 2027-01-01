@@ -7,7 +7,7 @@
     <string name="cover_title">Tablet wird vorbereitet</string>
     <string name="need_title">Dieses Tablet ist noch nicht eingerichtet</string>
     <string name="need_waiting">Der Installer richtet das Tablet gerade ein. Bitte das Kabel angesteckt lassen.</string>
-    <string name="broken_text">Die Geräte-Einrichtung öffnen, das Tablet aus der Verwaltung entfernen und neu einrichten.</string>
+    <string name="broken_text">Die Geräte-Einrichtung mit dem Hauptpasswort öffnen, das Tablet aus der Verwaltung entfernen und neu einrichten.</string>
     <string name="stuck_title">Das Tablet konnte nicht vorbereitet werden</string>
     <string name="stuck_text">Es können noch Spuren der letzten Nutzung da sein, deshalb bleibt es zu. Ein Neustart versucht es noch einmal. Kommt diese Seite wieder, bitte der Person Bescheid sagen, die die Tablets betreut.</string>
     <string name="start_teacher">Lehrertablet</string>
@@ -50,4 +50,7 @@
     <string name="hand_no_space">Auf dem Tablet ist nicht genug Platz.</string>
     <string name="hand_older">Auf dem Tablet ist schon eine neuere Version.</string>
     <string name="station_title">Dieses Tablet mit dem Computer verbinden</string>
+    <string name="classroom_waiting">Wartet auf den Schulserver. Bis dahin sehen Lehrkräfte dieses Tablet nicht.</string>
+    <string name="classroom_needs_key">Lehrkräfte sehen dieses Tablet nicht: Sein Zertifikat für den Klassenraum fehlt. Es braucht dafür noch einmal die classroom.json der Einrichtung, zum Beispiel von einem USB-Stick.</string>
+    <string name="unlock_key_text">Der Schulschlüssel kam verschlossen vom Schulserver. Einmal das Admin-Passwort eingeben, danach öffnet dieses Tablet den Klassenraum immer.</string>
 </resources>

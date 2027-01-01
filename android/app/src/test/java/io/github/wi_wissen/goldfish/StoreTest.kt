@@ -8,11 +8,13 @@ import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.AdminRight
 import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.PasswordHash
+import io.github.wi_wissen.goldfish.store.PasswordHashes
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,11 +93,11 @@ class StoreTest {
         assertFalse("five in the dock", store.arrange(Arranged.IN_FORCE, HomeLayout(List(5) { "a.b$it" })))
         assertEquals(own, home())
 
-        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "pages": [], "dock": ["a.b"] }""").toByteArray()), null, null)
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "pages": [], "dock": ["a.b"] }""").toByteArray()), null)
         assertEquals("the same start screen, written differently", own, home())
-        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["c.d"]}""").toByteArray()), null, null)
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["c.d"]}""").toByteArray()), null)
         assertEquals(listOf("c.d"), home()!!.dock)
-        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}""").toByteArray()), null, null)
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}""").toByteArray()), null)
         assertEquals("it does not come back", school, home())
 
         assertTrue(store.arrange(Arranged.DRAFT, own))
@@ -123,7 +125,7 @@ class StoreTest {
     }
 
     @Test
-    fun `admin password never enters the store`() {
+    fun `the passwords never enter the store`() {
         assertThrows(IllegalArgumentException::class.java) {
             store.fill(ConfigFile.ADMIN to ADMIN_JSON)
         }
@@ -171,14 +173,15 @@ class StoreTest {
         var now = 1_000_000L // since the start, so not to be changed in the Android settings
         var boot = 3
         val hash = PasswordHash.create("right", iterations = 1000)
-        fun auth() = AdminAuth(state, { hash }, { boot }, { now })
+        fun auth() = AdminAuth(state, { hash.takeIf { _ -> it == AdminRight.ADMIN } }, { boot }, { now })
+        val ok = AdminAuth.Result.Ok(AdminRight.ADMIN)
         repeat(AdminAuth.FREE_ATTEMPTS - 1) { assertEquals(AdminAuth.Result.Wrong, auth().check("wrong")) }
         assertEquals(AdminAuth.Result.Wait(30), auth().check("wrong"))
         assertEquals("also with the right one", AdminAuth.Result.Wait(30), auth().check("right"))
         now += 30_000
         assertEquals(AdminAuth.Result.Wait(60), auth().check("wrong"))
         now += 60_000
-        assertEquals(AdminAuth.Result.Ok, auth().check("right"))
+        assertEquals(ok, auth().check("right"))
         repeat(AdminAuth.FREE_ATTEMPTS - 1) { assertEquals(AdminAuth.Result.Wrong, auth().check("wrong")) }
         assertEquals(AdminAuth.Result.Wait(30), auth().check("wrong"))
 
@@ -189,21 +192,38 @@ class StoreTest {
         assertEquals(0, auth().remainingWait())
         boot++
         now = 5_000
-        assertEquals("over is over", AdminAuth.Result.Ok, auth().check("right"))
+        assertEquals("over is over", ok, auth().check("right"))
     }
 
     @Test
-    fun `a changed admin password of the school server counts from then on`() {
-        store.fill(ConfigFile.DEVICE to DEVICE_JSON)
-        val own = store.passwordHash()
-        store.take(emptyMap(), null, passwordHash = null)
-        assertEquals(own, store.passwordHash())
+    fun `each password opens what is its own, and both count as attempts together`() {
+        val hashes = mapOf(AdminRight.ADMIN to PasswordHash.create("for lessons", 1000), AdminRight.MAIN to PasswordHash.create("for everything", 1000))
+        val auth = AdminAuth(state, hashes::get, { 1 }, { 0 })
+        assertEquals(AdminAuth.Result.Ok(AdminRight.ADMIN), auth.check("for lessons"))
+        assertEquals(AdminAuth.Result.Ok(AdminRight.MAIN), auth.check("for everything"))
+        assertEquals(AdminAuth.Result.Ok(AdminRight.MAIN), auth.check("for everything", AdminRight.MAIN))
+        repeat(2) { assertEquals(AdminAuth.Result.Wrong, auth.check("wrong")) }
+        repeat(2) { assertEquals("not enough", AdminAuth.Result.Wrong, auth.check("for lessons", AdminRight.MAIN)) }
+        assertEquals(AdminAuth.Result.Wait(30), auth.check("wrong", AdminRight.MAIN))
+        assertEquals("one wait for both", AdminAuth.Result.Wait(30), auth.check("for lessons"))
+    }
+
+    @Test
+    fun `a changed password of the school server counts from then on, and only that one`() {
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON, passwords = PasswordHashes("admin", "main"))
+        fun kept() = AdminRight.entries.map(store::passwordHash)
+        store.take(emptyMap(), null)
+        assertEquals(listOf("admin", "main"), kept())
+        store.take(emptyMap(), null, mainHash = "new")
+        assertEquals(listOf("admin", "new"), kept())
+        store.take(emptyMap(), null, adminHash = "newer")
+        assertEquals(listOf("newer", "new"), kept())
         // openssl passwd -6 -salt saltstring 'Hello world!'
         val hash = "\$6\$saltstring\$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1"
         store.take(emptyMap(), null, hash)
         val auth = AdminAuth(state, store::passwordHash, { 1 }, { 0 })
         assertEquals(AdminAuth.Result.Wrong, auth.check("hello world!"))
-        assertEquals(AdminAuth.Result.Ok, auth.check("Hello world!"))
+        assertEquals(AdminAuth.Result.Ok(AdminRight.ADMIN), auth.check("Hello world!"))
         assertFalse("damaged", PasswordHash.verify("Hello world!", hash.dropLast(1)))
     }
 

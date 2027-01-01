@@ -43,10 +43,19 @@ function fileOf(data: Data): File {
   return Object.keys(used).length ? new TextEncoder().encode(`${JSON.stringify({ version: 1, ...used }, null, 2)}\n`) : null;
 }
 
-// --- Admin password and Wi-Fi
+// --- The two passwords and Wi-Fi
 
-export const readPassword = (bytes: File): string => textOf(dataOf("admin.json", bytes).password);
-export const writePassword = (password: string): File => fileOf({ password: password || undefined });
+export interface Passwords {
+  /** For teaching. */
+  admin: string;
+  /** For everything. */
+  main: string;
+}
+export function readPasswords(bytes: File): Passwords {
+  const { password, root_password: main } = dataOf("admin.json", bytes);
+  return { admin: textOf(password), main: textOf(main) };
+}
+export const writePasswords = ({ admin, main }: Passwords): File => fileOf({ password: admin || undefined, root_password: main || undefined });
 
 export interface Wifi {
   ssid: string;

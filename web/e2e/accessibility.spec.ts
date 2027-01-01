@@ -7,7 +7,7 @@ import { SLUGS } from "../src/docs/pages";
 
 const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
 const json = (name: string, data: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
-const ADMIN = json("admin.json", { version: 1, password: "example-secret" });
+const ADMIN = json("admin.json", { version: 1, password: "example-secret", root_password: "example-main-secret" });
 const NETWORK = json("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
 
 const APPS = json("android.json", {

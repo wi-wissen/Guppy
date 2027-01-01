@@ -11,12 +11,15 @@ object GoldfishConfig {
     const val MAX_JSON_BYTES = 256 * 1024
     const val MAX_WALLPAPER_BYTES = 20 * 1024 * 1024
 
-    /** Checks one file. Use this for every staged file. Does not look at other files. */
+    /** Checks one file. Does not look at other files. */
     fun parse(fileName: String, bytes: ByteArray): ConfigResult<ConfigModel>
     fun parse(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel>
 
-    /** Checks all files together: required files, the wallpaper, "server" sources. Use this at the finish. */
-    fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null): ConfigResult<ConfigPackage>
+    /** As parse, and what only a setup asks for: both passwords themselves, the usable school key. For the status before the finish. */
+    fun parseForSetup(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel>
+
+    /** Checks all files together: required files, the wallpaper, "server" sources. Use this at the finish. admin: of a QR setup. */
+    fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null, admin: AdminConfig.Hashes? = null): ConfigResult<ConfigPackage>
 
     /** The problems of the staged picture, for the status before the finish. */
     fun checkWallpaper(wallpaper: Wallpaper, name: String = "wallpaper"): List<Problem>
@@ -61,9 +64,9 @@ An unknown file name gives `Invalid` with `UNKNOWN_FILE`.
 ```kotlin
 when (val result = QrSetup.open(extras.getString("guppy"), typedCode)) {   // about a second: not on the main thread
     is QrSetup.Result.Opened -> {
-        val setup = result.setup                       // room, role, files (admin.json, network.json, …)
+        val setup = result.setup                       // room, role, admin (both hashes), files (network.json, …)
         val files = setup.files + (ConfigFile.DEVICE to setup.deviceFile(typedNumber))
-        GoldfishConfig.parsePackage(files)             // checks it like a finish over USB
+        GoldfishConfig.parsePackage(files, null, setup.admin) // checks it like a finish over USB
     }
     QrSetup.Result.WrongCode -> …                      // let the person type it again
     QrSetup.Result.Unreadable -> …                     // the app is older than the QR code
@@ -83,28 +86,39 @@ sealed interface ConfigModel { val file: ConfigFile }
 
 data class DeviceConfig(room: String, number: String, role: DeviceRole, updates: String?, loginScreen: Boolean) {
     val name: String            // "r204-07"; room and number are trimmed and lower case
-}                               // "cache" and "server" are checked but mean nothing on a tablet; loginScreen: "login" is "screen"
+}                               // "cache", "server", "daily_restart" and "keep_files" are checked but mean nothing on a tablet; loginScreen: "login" is "screen"
 enum class DeviceRole { PUPIL, TEACHER }     // missing = PUPIL
 // updates: null, "stable", "testing" or a Goldfish OS version such as 2026.12.20.1 (treat as null)
 
 sealed interface AdminConfig {
-    class PlainPassword(val password: String)                              // from the installer: hash it, then drop it
-    class Hashes(val passwordHash: String, val bootHash: String?)          // from a school server: crypt(3), GRUB
+    // from the installer: hash them, then drop them. "password" for teaching, "root_password" for everything; one may be missing in parse
+    class Passwords(val password: String?, val mainPassword: String?)
+    class Hashes(val passwordHash: String, val mainHash: String?, val bootHash: String?)   // from a school server: crypt(3), GRUB
 }
 
 data class NetworkConfig(val wifi: Wifi?)    // null: no Wi-Fi configured
 class Wifi(val ssid: String, val password: String?, val hidden: Boolean)   // null password: open network
 //   (Wifi.passwordStripped: true where the file names no password key at all, as in a stored copy)
 
-class ClassroomConfig(val schoolKey: SchoolKey)
+class ClassroomConfig(val publicKey: SchoolPublicKey, val privateKey: SchoolKey?, val lockedKey: LockedSchoolKey?) {
+    fun toBytes(): ByteArray                 // classroom.json as a tablet stores it
+}
+//   from a setup: "private_key". From a school server: "school_public_key" and "locked_key"
 class SchoolKey {
     val privateKeyPem: String                // OpenSSH format, "\n" line ends
     val seed: ByteArray                      // 32 bytes (copy)
     val publicKey: ByteArray                 // 32 bytes (copy)
-    val publicBlob: ByteArray                // SSH wire format (copy)
-    fun publicKeyLine(comment: String = "goldfish-classroom"): String
-    fun fingerprint(): String                // "SHA256:…" as ssh-keygen -l
+    val public: SchoolPublicKey
     companion object { fun parse(text: String): SchoolKey? }
+}
+class SchoolPublicKey {                      // equal if the key is
+    val publicBlob: ByteArray                // SSH wire format (copy)
+    val line: String                         // "ssh-ed25519 AAAA…"
+    fun fingerprint(): String                // "SHA256:…" as ssh-keygen -l
+}
+class LockedSchoolKey {                      // encrypted with the admin password as ssh-keygen -p does; :classroom opens it
+    val pem: String
+    val public: SchoolPublicKey
 }
 
 data class NetdrivesConfig(val services: List<NetdriveService>)
@@ -153,7 +167,7 @@ class ConfigPackage(
 
 ## Secrets
 
-`toString()` of `AdminConfig`, `Wifi`, `SchoolKey`, `ServerConfig`, `AppSource.Https` (query) and everything
+`toString()` of `AdminConfig`, `Wifi`, `SchoolKey`, `LockedSchoolKey`, `ServerConfig`, `AppSource.Https` (query) and everything
 that contains them prints `<hidden>`. A `Problem` never contains a password, a key, the user part of an
 address or an address' query.
 
@@ -269,8 +283,9 @@ Everything is stricter, never more lenient. Checked with 53,000 randomly damaged
 - a malformed `[` in the server part of an address is a problem (the original stops with an exception),
 - names and hashes must match to the very end; the original lets one line break at the end pass,
 - `device.json` and `admin.json` are required (the original has no required files),
-- `parsePackage` refuses `admin.json` with `password_hash` (`NOT_ALLOWED`): the installer has the password itself.
-  `parse` accepts such a file: a school server hands out only the crypt(3) hash of its admin password, with
+- `parsePackage` and `parseForSetup` refuse `admin.json` with `password_hash` and `classroom.json` with `school_public_key`
+  (`NOT_ALLOWED`): the installer has the passwords and the key themselves. They want both passwords (`MISSING_KEY`).
+  `parse` accepts such files: a school server hands out only the crypt(3) hashes of its passwords, with
   Goldfish OS as a rule yescrypt (`$y$`). `CryptHash.supports(hash)` says whether a tablet can take it over (otherwise
   keep the old password), `CryptHash.verify(password, hash)` checks a password. yescrypt takes 16 MiB and a moment: not
   on the main thread.

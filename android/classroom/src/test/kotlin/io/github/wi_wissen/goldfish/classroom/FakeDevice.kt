@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.config.SchoolKey
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -47,8 +48,10 @@ internal val ICON = IntArray(KIOSK_ICON_SIZE * KIOSK_ICON_SIZE) { it * 0x0103050
 internal val KIOSK_APPS = listOf(KioskApp("org.example.maths", "Mathe"), KioskApp("org.example.text", "Text"))
 internal val KIOSK_OFFERS = KioskOffers(true, listOf("Klassenarbeit", "Leer"), listOf(KioskPage("https://anton.example/a?b=1", "ANTON")), icons = true)
 
-internal fun pupilConfig(school: io.github.wi_wissen.goldfish.config.SchoolKey, name: String = "r204-07", boot: String = "1", port: Int = 0, features: Set<Feature> = Feature.ANDROID, offers: KioskOffers = KIOSK_OFFERS) =
-    PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school, DeviceKey.generate(), boot, features, KIOSK_APPS, offers, port)
+internal fun pupilConfig(school: SchoolKey, name: String = "r204-07", boot: String = "1", port: Int = 0, features: Set<Feature> = Feature.ANDROID, offers: KioskOffers = KIOSK_OFFERS) =
+    DeviceKey.generate().let { key ->
+        PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school.public, key, HostCertificate.sign(school, key, name), boot, features, KIOSK_APPS, offers, port)
+    }
 
 internal fun <T : Any> eventually(what: String, seconds: Int = 6, block: () -> T?): T {
     val end = System.nanoTime() + seconds * 1_000_000_000L

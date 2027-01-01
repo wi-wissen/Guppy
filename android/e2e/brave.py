@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from tablet import APP, Teacher, adb, boot_count, check, end, find, hook, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, boot_count, check, end, find, give_up, hook, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
 
 BRAVE, CHROME = "com.brave.browser", "com.android.chrome"
 FREE, BLOCKED = "free.guppy-e2e.example.org", "blocked.guppy-e2e.example.org"
@@ -35,7 +35,7 @@ brave["source"] = brave["source"].replace("Bravearm64Universal.apk", "BraveMonox
 with open(key, encoding="utf-8") as file:
     FILES = {
         "device.json": {"room": "e2e", "number": "01"},
-        "admin.json": {"password": "e2e-password"},
+        "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
         "classroom.json": {"private_key": file.read()},
         "android.json": {"apps": [brave]},
     }
@@ -143,7 +143,8 @@ def connect():
         if until(lambda: found.state, 8):
             return found
         found.close()
-    return found
+    return give_up("the tablet lets the school key in",
+                   shell("grep -i ':B7FC ' /proc/net/tcp /proc/net/tcp6; dumpsys power | grep -E 'mWakefulness=|mIsPowered='; dumpsys battery | head -6"))
 
 
 def webfilter(on, **more):

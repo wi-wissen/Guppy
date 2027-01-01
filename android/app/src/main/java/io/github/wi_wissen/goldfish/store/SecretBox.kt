@@ -2,7 +2,10 @@ package io.github.wi_wissen.goldfish.store
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -17,7 +20,7 @@ interface SecretBox {
 }
 
 /** AES-GCM. The IV stands in front of the ciphertext. */
-class AesGcmBox(private val key: () -> SecretKey) : SecretBox {
+class AesGcmBox(private val pause: (Long) -> Unit = Thread::sleep, private val key: () -> SecretKey) : SecretBox {
     override fun seal(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -28,6 +31,21 @@ class AesGcmBox(private val key: () -> SecretKey) : SecretBox {
 
     override fun open(sealed: ByteArray): ByteArray {
         require(sealed.size > IV_BYTES)
+        for (wait in PAUSES_MS) {
+            try {
+                return opened(sealed)
+            } catch (e: AEADBadTagException) {
+                throw e // changed, or of another key: that stays so
+            } catch (_: GeneralSecurityException) {
+                pause(wait)
+            } catch (_: ProviderException) {
+                pause(wait)
+            }
+        }
+        return opened(sealed)
+    }
+
+    private fun opened(sealed: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
         return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
@@ -37,6 +55,9 @@ class AesGcmBox(private val key: () -> SecretKey) : SecretBox {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_BYTES = 12
         private const val TAG_BITS = 128
+
+        /** The Keystore of Android can fail for a moment. Whoever cannot read a key for the classroom would make a new one. */
+        private val PAUSES_MS = listOf(50L, 200L, 500L)
 
         /** The key never leaves the Android Keystore. */
         fun androidKeystore(alias: String): SecretBox = AesGcmBox {

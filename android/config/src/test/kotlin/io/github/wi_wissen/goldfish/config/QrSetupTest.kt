@@ -39,12 +39,12 @@ class QrSetupTest {
             assertEquals(name, content.text("room"), setup.room)
             assertEquals(name, content.text("number"), setup.number)
             assertEquals(name, content.text("role"), setup.role.name.lowercase())
-            assertEquals(name, content.text("admin"), setup.passwordHash)
+            assertEquals(name, listOf(content.text("admin"), content.text("main")), listOf(setup.admin.passwordHash, setup.admin.mainHash))
             val files = (content.entries.getValue("files") as Node.Obj).entries
             assertEquals(name, files.mapValues { (it.value as Node.Str).value }, setup.files.entries.associate { it.key.fileName to it.value.decodeToString() })
-            val config = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile(" R204", "07 ")), null, setup.passwordHash).getOrNull()
+            val config = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile(" R204", "07 ")), null, setup.admin).getOrNull()
             assertEquals(name, "r204-07", config?.device?.name)
-            assertEquals(name, setup.passwordHash, (config?.admin as AdminConfig.Hashes).passwordHash)
+            assertEquals(name, setup.admin, config?.admin)
             assertFalse("pbkdf2" in setup.toString())
         }
     }
@@ -91,11 +91,12 @@ class QrSetupTest {
     /** Whoever has the code can seal anything, and everybody can make an open one. */
     @Test
     fun theContentIsCheckedToo() {
-        fun json(rest: String, role: String = "pupil", admin: String = HASH, files: String = "{}") = """{$rest"role":"$role","admin":"$admin","files":$files}"""
+        fun json(rest: String, role: String = "pupil", admin: String = HASH, main: String = HASH, files: String = "{}") = """{$rest"role":"$role","admin":"$admin","main":"$main","files":$files}"""
         assertEquals(null, opened(open(json(""))).room)
         val contents = listOf(
             "", "[]", "{}", json("", role = "admin"), json("", files = """{"device.json":"{}"}"""), json("", files = """{"admin.json":"{}"}"""),
-            json("", files = """{"../x":"{}"}"""), json("", files = """{"network.json":1}"""), """{"role":"pupil","files":{}}""",
+            json("", files = """{"../x":"{}"}"""), json("", files = """{"network.json":1}"""), """{"role":"pupil","files":{}}""", """{"role":"pupil","admin":"$HASH","files":{}}""",
+            json("", main = "secret"),
             json("", admin = "secret"), json("", admin = "\$6\$salt\$hash"), json("", admin = HASH.dropLast(1)), json("", admin = HASH.replace("600000", "99999999")),
             json(""""number":"07","""), json(""""room":"","""), json(""""room":null,"""), json(""""room":"a b","""), json(""""room":"a","number":"","""),
             json(""""room":"${"x".repeat(40)}","number":"${"1".repeat(40)}","""), json(""""room":"a\\",\\"x\\":\\"","number":"1","""),
@@ -113,7 +114,7 @@ class QrSetupTest {
         val admin = ConfigFile.ADMIN to """{"version": 1, "password_hash": "$HASH"}""".toByteArray()
         assertEquals(listOf(ProblemCode.MISSING_FILE), GoldfishConfig.parsePackage(mapOf(device)).problemsOrEmpty.map { it.code })
         assertTrue(GoldfishConfig.parsePackage(mapOf(device, admin)).problemsOrEmpty.isNotEmpty())
-        assertTrue(GoldfishConfig.parsePackage(mapOf(device), null, HASH) is ConfigResult.Ok)
+        assertTrue(GoldfishConfig.parsePackage(mapOf(device), null, AdminConfig.Hashes(HASH, HASH)) is ConfigResult.Ok)
     }
 
     private companion object {

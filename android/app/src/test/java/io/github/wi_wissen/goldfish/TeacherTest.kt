@@ -9,7 +9,10 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.capture.handedOver
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.TeacherController
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.AdminRight
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -72,6 +75,33 @@ class TeacherTest {
         assertFalse(graph.teacher.isOffered)
         assertTrue(Robolectric.buildActivity(TeacherActivity::class.java).setup().get().isFinishing)
         assertNull(graph.teacher.classroom.value)
+    }
+
+    /** The key in this file is locked with "example-admin-password". */
+    @Test
+    fun `a teacher tablet opens the key of the school server once with the admin password`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to TEACHER_JSON, ConfigFile.CLASSROOM to File("../../shared/config-fixtures/valid/classroom-shared-test-only-key.json").readText())
+        assertFalse("without a screen lock nobody gets in", graph.teacher.isOffered)
+        app.device.isScreenLockSet = true
+        assertTrue(graph.teacher.isLocked && graph.teacher.isOffered)
+        assertFalse(graph.teacher.isAvailable)
+        val page = Robolectric.buildActivity(TeacherActivity::class.java).setup()
+        assertFalse("it asks for the password", page.get().isFinishing)
+        assertNull(graph.teacher.classroom.value)
+
+        assertEquals(AdminAuth.Result.Wrong, graph.teacher.unlock("example-main-password"))
+        assertTrue(graph.teacher.isLocked)
+        assertEquals("it counts with the device setup", 1, graph.state.failedLogins)
+        assertEquals(AdminAuth.Result.Ok(AdminRight.ADMIN), graph.teacher.unlock("example-admin-password"))
+        assertFalse(graph.teacher.isLocked)
+        assertTrue("from now on without a question", graph.teacher.isAvailable)
+        assertNotNull((graph.config.model(ConfigFile.CLASSROOM) as ClassroomConfig).lockedKey)
+        page.pause().stop().destroy()
+
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.CLASSROOM to File("../../shared/config-fixtures/valid/classroom-shared-test-only-key.json").readText())
+        assertFalse(graph.teacher.isLocked)
+        assertEquals("a pupil tablet never opens it", AdminAuth.Result.Wrong, graph.teacher.unlock("example-admin-password"))
     }
 
     @Test

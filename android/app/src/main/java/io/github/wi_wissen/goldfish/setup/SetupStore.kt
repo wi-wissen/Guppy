@@ -1,12 +1,9 @@
 package io.github.wi_wissen.goldfish.setup
 
 import android.util.AtomicFile
-import io.github.wi_wissen.goldfish.config.AdminConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
-import io.github.wi_wissen.goldfish.config.ConfigResult
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.Problem
-import io.github.wi_wissen.goldfish.config.ProblemCode
 import io.github.wi_wissen.goldfish.config.Wallpaper
 import io.github.wi_wissen.goldfish.store.SecretBox
 import io.github.wi_wissen.goldfish.store.readOrNull
@@ -18,7 +15,7 @@ import java.security.GeneralSecurityException
 
 /**
  * Files that arrived over USB and wait for the finish. They are encrypted, because `admin.json`
- * still holds the password in clear text. The wallpaper is not secret and too large for that.
+ * still holds the passwords in clear text. The wallpaper is not secret and too large for that.
  */
 class SetupStore(private val dir: File, private val box: SecretBox) {
 
@@ -89,19 +86,6 @@ class SetupStore(private val dir: File, private val box: SecretBox) {
 
         fun accepts(name: String): Boolean = name == WALLPAPER || ConfigFile.of(name) != null
 
-        fun problemsOf(file: ConfigFile, content: ByteArray): List<Problem> =
-            when (val result = GoldfishConfig.parse(file, content)) {
-                is ConfigResult.Invalid -> result.problems
-                is ConfigResult.Ok -> if (result.value is AdminConfig.Hashes) listOf(hashProblem()) else emptyList()
-            }
-
-        /** A crypt(3) hash of Goldfish OS cannot be checked on Android. */
-        fun hashProblem() = Problem(
-            file = ConfigFile.ADMIN.fileName,
-            line = 0,
-            code = ProblemCode.VALUE,
-            en = "Guppy needs the admin password itself, not a hash. The tablet stores only its own hash of it.",
-            de = "Guppy braucht das Admin-Passwort selbst, keinen Hash. Das Tablet speichert davon nur einen eigenen Hash.",
-        )
+        fun problemsOf(file: ConfigFile, content: ByteArray): List<Problem> = GoldfishConfig.parseForSetup(file, content).problemsOrEmpty
     }
 }

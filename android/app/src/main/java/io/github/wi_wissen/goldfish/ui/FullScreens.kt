@@ -124,7 +124,7 @@ fun SetupNeededScreen(version: String, connected: Boolean) {
     }
 }
 
-/** The stored configuration is damaged. The admin password still opens the way out. */
+/** The stored configuration is damaged. The main password still opens the way out. */
 @Composable
 fun BrokenScreen(onAdmin: () -> Unit) {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.broken_title), stringResource(R.string.broken_text)) {

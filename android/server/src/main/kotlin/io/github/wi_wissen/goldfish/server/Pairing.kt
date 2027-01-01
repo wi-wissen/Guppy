@@ -63,10 +63,10 @@ public class ServerState internal constructor(
     public val caches: List<KnownCache> = emptyList(),
 ) {
     /**
-     * The server has an admin password this tablet cannot take over: the one it had before still counts. For a
-     * notice in "Geräte-Einrichtung"; known once the settings are [applied].
+     * The server has an admin password or a main password this tablet cannot take over: the one it had before still
+     * counts. For a notice in "Geräte-Einrichtung"; known once the settings are [applied].
      */
-    public val keepsOldAdminPassword: Boolean get() = applied[ConfigFile.ADMIN.fileName] == NOT_TAKEN
+    public val keepsOldPassword: Boolean get() = listOf(ConfigFile.ADMIN.fileName, MAIN_PASSWORD).any { applied[it] == NOT_TAKEN }
 
     /** After the app has applied [update]. */
     public fun applied(update: SettingsUpdate): ServerState =
@@ -93,6 +93,7 @@ public class ServerState internal constructor(
 
     public companion object {
         internal const val NOT_TAKEN = "not taken"
+        internal const val MAIN_PASSWORD = "main password"
 
         public val EMPTY: ServerState = ServerState(null, null, emptyMap())
 

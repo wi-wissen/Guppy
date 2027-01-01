@@ -122,7 +122,7 @@ installed = adb("install", "-r", reader())
 check("an app below the bar", "Success" in installed, installed)
 with open(key, encoding="utf-8") as f:
     private = f.read()
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "classroom.json": {"private_key": private}}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}, "classroom.json": {"private_key": private}}, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 until(lambda: on_top("HomeActivity"), 30)
 size = shell("wm size").strip().splitlines()[-1].split()[-1].split("x")

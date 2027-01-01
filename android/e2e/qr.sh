@@ -126,11 +126,14 @@ made() {
     node -e '
 const c = require("node:crypto"), z = require("node:zlib"), [school, code, more] = process.argv.slice(1);
 const text64 = (parts) => parts.map((it) => it.toString("base64url")).join(".");
-const plain = (it) => it.toString("base64").replace(/=+$/, ""), salted = c.randomBytes(16);
-const admin = ["pbkdf2-sha256", 600000, plain(salted), plain(c.pbkdf2Sync("e2e-password", salted, 600000, 32, "sha256"))].join("$");
+const plain = (it) => it.toString("base64").replace(/=+$/, "");
+const [admin, main] = ["e2e-password", "e2e-main-password"].map((it) => {
+    const salted = c.randomBytes(16);
+    return ["pbkdf2-sha256", 600000, plain(salted), plain(c.pbkdf2Sync(it, salted, 600000, 32, "sha256"))].join("$");
+});
 const files = { "android.json": JSON.stringify({ version: 1, apps: [] }),
     "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(school, "utf8") }) };
-const text = z.deflateRawSync(JSON.stringify({ ...JSON.parse(more), role: "pupil", admin, files }));
+const text = z.deflateRawSync(JSON.stringify({ ...JSON.parse(more), role: "pupil", admin, main, files }));
 if (!code) { console.log("0." + text64([text])); process.exit(); }
 const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync(code, salt, 600000, 32, "sha256");
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
@@ -206,6 +209,9 @@ booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
 restart
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
 if until_ 40 named; then ok "and after a restart"; else bad "and after a restart" "$(top)"; on_screen; fi
+# It came seconds after the cover of the reset had gone, and lay over the button.
+sleep 5
+if keyboard; then bad "no keyboard lies over it after a restart"; shot qr-2-keyboard-restart; else ok "no keyboard lies over it after a restart"; fi
 tap "Done"
 guest() { shows "Guest" || shows "Guest · qr-03"; }
 start_screen() { on_top HomeActivity && guest && ! shows "Done"; }
@@ -217,10 +223,10 @@ if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(s
 if until_ 40 start_screen; then ok "the name is not shown again"; else bad "the name is not shown again" "$(top)"; on_screen; fi
 
 say "The switches follow by hand"
-# With the sign-in of an admin, who finds both on the first page.
+# With the main password, which opens the settings of Android. Both are on the first page.
 admin_in() {
-    sh_ am start -n $APP/.AdminActivity >/dev/null; sleep 3
-    sh_ "input text e2e-password; input keyevent ENTER"
+    sh_ am start -n $APP/.AdminActivity >/dev/null; until_ 10 keyboard; sleep 1
+    sh_ "input text e2e-main-password; input keyevent ENTER"
     until_ 40 shows "Allow"
 }
 if admin_in; then ok "the device setup offers them"; else bad "the device setup offers them" "$(top)"; on_screen; shot qr-3-admin; fi

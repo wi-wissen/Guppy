@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
-import io.github.wi_wissen.goldfish.config.SchoolKey
+import io.github.wi_wissen.goldfish.config.SchoolPublicKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,8 +18,10 @@ public class PupilConfig(
     public val name: String,
     public val room: String,
     public val seat: String,
-    internal val schoolKey: SchoolKey,
+    internal val schoolKey: SchoolPublicKey,
     internal val hostKey: DeviceKey,
+    /** For [hostKey] and [name], see [HostCertificate]. */
+    internal val certificate: String,
     /** Changes with every start of the tablet, for example Settings.Global.BOOT_COUNT. */
     boot: String,
     public val features: Set<Feature> = Feature.ANDROID,
@@ -43,6 +45,7 @@ public class PupilConfig(
     init {
         require(DEVICE_NAME.matches(name)) { "the device name must be room and number, as r204-07" }
         require(SHORT_NAME.matches(room) && SHORT_NAME.matches(seat)) { "room and number: a-z and 0-9" }
+        require(HostCertificate.isValid(certificate, schoolKey, hostKey, name)) { "the certificate is not for this tablet" }
     }
 }
 

@@ -10,6 +10,7 @@ import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.config.ServerConfig
 import io.github.wi_wissen.goldfish.config.Wallpaper
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -41,14 +42,16 @@ public class SettingsUpdate internal constructor(
     /**
      * The server's admin password has changed: its crypt(3) hash, for [CryptHash.verify]. Null: keep the password
      * this tablet has, also when the server's hash is of a kind [CryptHash] does not support
-     * ([ServerState.keepsOldAdminPassword]).
+     * ([ServerState.keepsOldPassword]).
      */
     public val adminPasswordHash: String?,
+    /** The same for the main password. Each hash replaces only its own password. */
+    public val mainPasswordHash: String?,
     internal val fingerprint: String,
     internal val etag: String?,
     internal val hashes: Map<String, String>,
 ) {
-    override fun toString(): String = "SettingsUpdate(${files.keys}${if (adminPasswordHash != null) ", admin password" else ""})"
+    override fun toString(): String = "SettingsUpdate(${files.keys}${if (adminPasswordHash != null) ", admin password" else ""}${if (mainPasswordHash != null) ", main password" else ""})"
 }
 
 public class SyncResult internal constructor(
@@ -58,6 +61,8 @@ public class SyncResult internal constructor(
     /** The update channel for the room of this tablet: "stable", "testing", or null: decide yourself. */
     public val updates: String?,
     public val settings: SettingsUpdate?,
+    /** The server knows this tablet under its name of now. */
+    public val reported: Boolean = false,
 )
 
 /** The tablet's side of pairing, report and settings: goldfish-server-client of Goldfish OS. */
@@ -73,15 +78,15 @@ public class ServerSync(
     /** The certificate at an address a person has typed or chosen. Sends nothing. */
     public fun inspect(address: String): Peer = Peer(address.trim(), Channel.fingerprintAt(address.trim(), connections))
 
-    /** Pairs with exactly the [peer] whose code the person has compared. Overwrites [adminPassword]. */
-    public fun pair(state: ServerState, peer: Peer, adminPassword: CharArray): ServerState {
+    /** Pairs with exactly the [peer] whose code the person has compared. Overwrites [mainPassword], that of the server. */
+    public fun pair(state: ServerState, peer: Peer, mainPassword: CharArray): ServerState {
         try {
             val answer = Channel(peer.address, peer.fingerprint, connections = connections).post(
-                "/v1/pair", jsonOf("password" to String(adminPassword), "device_id" to device.id, "name" to device.name),
+                "/v1/pair", jsonOf("password" to String(mainPassword), "device_id" to device.id, "name" to device.name),
             )
             return state.with(paired(peer.address, peer.fingerprint, answer, ServerProblem.WRONG_PASSWORD))
         } finally {
-            adminPassword.fill('\u0000')
+            mainPassword.fill('\u0000')
         }
     }
 
@@ -161,6 +166,7 @@ public class ServerSync(
     public fun run(state: ServerState, config: ServerConfig?, inventory: Inventory): SyncResult {
         var now = state
         var updates: String? = null
+        var reported = false
         return try {
             var pairing = now.pairing ?: pairWithKey(config ?: return SyncResult(now, null, null, null))
             now = now.with(pairing)
@@ -174,6 +180,7 @@ public class ServerSync(
                 Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections).post("/v1/report", report)
             }
             check(answer)
+            reported = true
             updates = answer.json.text("updates")?.takeIf { it == "stable" || it == "testing" }
             var problem: ServerException? = null
             (answer.json["change"] as? JsonObject)?.let { change ->
@@ -184,10 +191,32 @@ public class ServerSync(
                     problem = error // stays with the old server
                 }
             }
-            SyncResult(now, problem, updates, settings(now, pairing))
+            SyncResult(now, problem, updates, settings(now, pairing), reported)
         } catch (error: ServerException) {
-            SyncResult(now, error, updates, null)
+            SyncResult(now, error, updates, null, reported)
         }
+    }
+
+    /**
+     * The certificate with which this tablet proves its name in the classroom: the server signs [publicKeyLine]
+     * ("ssh-ed25519 AAAA…") for the name of the last report, so the tablet reports first if there was none.
+     * [ServerProblem.NAME_TAKEN]: another device had the name lately. [ServerProblem.NO_SCHOOL_KEY]: try again later.
+     */
+    public fun hostCertificate(state: ServerState, publicKeyLine: String, inventory: Inventory): String {
+        val pairing = state.pairing ?: throw ServerException(ServerProblem.NOT_PAIRED)
+        val channel = Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections)
+        fun ask() = channel.post("/v1/classroom/host-certificate", jsonOf("public_key" to publicKeyLine))
+        var answer = ask()
+        if (answer.status == 400) {
+            check(channel.post("/v1/report", report(inventory)))
+            answer = ask()
+        }
+        when (answer.status) {
+            404 -> throw ServerException(ServerProblem.NO_SCHOOL_KEY)
+            409 -> throw ServerException(ServerProblem.NAME_TAKEN)
+            else -> check(answer)
+        }
+        return answer.json.text("certificate") ?: throw ServerException(ServerProblem.BAD_ANSWER, "no certificate")
     }
 
     private fun check(answer: Answer) {
@@ -253,16 +282,29 @@ public class ServerSync(
         val problems = ArrayList<Problem>()
         val changed = LinkedHashMap<ConfigFile, ByteArray>()
         var pictureName: String? = null
+        /** The hash if it is new, and this tablet can check it. */
+        fun taken(key: String, hash: String?): String? {
+            val own = hash?.takeIf(CryptHash::supports)
+            hashes[key] = if (own == null) ServerState.NOT_TAKEN else sha256(own.toByteArray())
+            return own?.takeIf { state.applied[key] != hashes[key] }
+        }
         var adminHash: String? = null
+        var mainHash: String? = null
         for (file in DISTRIBUTED) {
-            val data = all[file.fileName.removeSuffix(".json")] as? JsonObject ?: continue
+            val sent = all[file.fileName.removeSuffix(".json")] as? JsonObject
+            // The hash of the main password and the school's key stand beside the files.
+            val data = when (file) {
+                ConfigFile.ADMIN -> sent?.let { JsonObject(it + listOfNotNull(answer.json["root_hash"]?.let { hash -> "root_hash" to hash })) }
+                ConfigFile.CLASSROOM -> (answer.json["school_key"] as? JsonObject)?.let { JsonObject(mapOf("version" to JsonPrimitive(1)) + it) }
+                else -> sent
+            } ?: continue
             val bytes = data.bytes()
             val result = GoldfishConfig.parse(file, bytes)
             problems += result.problemsOrEmpty
             if (file == ConfigFile.ADMIN) {
-                val hash = (result.getOrNull() as? AdminConfig.Hashes)?.passwordHash?.takeIf(CryptHash::supports)
-                hashes[file.fileName] = if (hash == null) ServerState.NOT_TAKEN else sha256(hash.toByteArray())
-                if (hash != null && state.applied[file.fileName] != hashes[file.fileName]) adminHash = hash
+                val admin = result.getOrNull() as? AdminConfig.Hashes
+                adminHash = taken(file.fileName, admin?.passwordHash)
+                mainHash = taken(ServerState.MAIN_PASSWORD, admin?.mainHash)
                 continue
             }
             val named = (result.getOrNull() as? DesktopConfig)?.wallpaper
@@ -276,7 +318,7 @@ public class ServerSync(
         if (problems.isNotEmpty()) throw ServerException(ServerProblem.BAD_SETTINGS, problems = problems)
         val wallpaper = if (pictureName == null) null else wallpaper(channel, picture)
         // Also without a change: the new ETag saves the next transfer.
-        return SettingsUpdate(changed, wallpaper, adminHash, pairing.fingerprint, answer.etag, hashes)
+        return SettingsUpdate(changed, wallpaper, adminHash, mainHash, pairing.fingerprint, answer.etag, hashes)
     }
 
     private fun wallpaper(channel: Channel, expected: String?): ByteArray {

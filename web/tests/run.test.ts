@@ -7,7 +7,7 @@ import { APP } from "../src/tablet/parse";
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const SECRET = "example-secret; $(reboot) 'x'";
 const DEVICE = bytes({ version: 1, room: "r1", number: "01" });
-const ADMIN = bytes({ version: 1, password: SECRET });
+const ADMIN = bytes({ version: 1, password: SECRET, root_password: "example-main-secret" });
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
 
 function input(more: Partial<Record<ConfigFileName, Uint8Array>> = {}, wallpaper: Uint8Array | null = null): SetupInput {

@@ -11,5 +11,5 @@
     <string name="settings_about">Über dieses Gerät</string>
     <string name="settings_about_hint">Name, Raum, Versionen</string>
     <string name="settings_guppy">Guppy-Version</string>
-    <string name="settings_admin">Nur mit Admin-Passwort</string>
+    <string name="settings_admin">Mit Admin-Passwort oder Hauptpasswort</string>
 </resources>

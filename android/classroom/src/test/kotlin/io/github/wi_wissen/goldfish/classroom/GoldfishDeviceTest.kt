@@ -66,10 +66,10 @@ class GoldfishDeviceTest {
             assertEquals(0, ProcessBuilder(command).inheritIO().start().waitFor())
             return File(folder, "$name-cert.pub").readText().trim()
         }
-        val permission = TeacherPermission.WithCertificate(teacherKey, sign("goldfish-classroom", "a"), school.publicKeyLine())
+        val permission = TeacherPermission.WithCertificate(teacherKey, sign("goldfish-classroom", "a"), school.public.line)
         assertTrue(permission.validUntil in Instant.now().plusSeconds(3400)..Instant.now().plusSeconds(3700))
         room(permission) { it.device("connected") { device -> device.connection == Connection.CONNECTED } }
-        assertThrows(IllegalArgumentException::class.java) { TeacherPermission.WithCertificate(teacherKey, sign("goldfish-power", "b"), school.publicKeyLine()) }
+        assertThrows(IllegalArgumentException::class.java) { TeacherPermission.WithCertificate(teacherKey, sign("goldfish-power", "b"), school.public.line) }
     }
 
     @Test

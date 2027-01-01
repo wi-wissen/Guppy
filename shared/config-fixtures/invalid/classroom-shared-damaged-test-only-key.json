@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "school_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPbswiPdyO7wECBKEy1TeAvkRZu1GusAWXHikIDh7iyf",
+  "locked_key": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABA1mmMc48\nhlT7rCthA540PsAAAAZAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIPbswiPdyO7wECBK\n7XJ4XxwaDgcznAMhDcdGdm9iuidrT3Ep6npP/4Obs9PAU6v035VGRBLaLyqfGSr3MsQEhA\ni9PE1fpHzgYDOybQpH7MywL26lVFIDi+nJnurUpUMtWVj2ZwN4YtXR/48vNICxxHqXAVgE\nNIneL+keBFiwWwf1vb/wSy0uf5Vmnb0DTCkME=\n-----END OPENSSH PRIVATE KEY-----\n",
+  "private_key": "x"
+}

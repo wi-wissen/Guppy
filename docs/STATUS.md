@@ -174,6 +174,11 @@ Nothing has been tested on a real tablet yet.
 Only a real tablet can show: factory reset protection in the recovery menu, WebUSB with real
 hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lessons.
 
+- 2026-12-31: Two passwords, as in Goldfish OS. The admin password is for teaching, the main password for everything; what is about the
+  place, the network, accounts or security needs the main password. A school server hands out no usable school key any more: a pupil tablet
+  gets a certificate for its name, a teacher tablet opens the locked key once with the admin password. The page "Verwaltung" follows the same
+  rule: reset and restart are for teaching, Android's settings are not. Nothing of it was tried on a real tablet.
+
 ## Stages
 
 Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
@@ -219,3 +224,33 @@ Known problems:
 - 2026-12-28: LocalSend is named by the accessibility service ([LOCALSEND.md](LOCALSEND.md)). In the emulator its cover stands about 10 s.
 - 2026-12-28: the proof of concept is closed. Last full run 52392215084 on main: 49 of 50 jobs green. The red one, "bar" on Android 16, looked for the
   marks 1.2 s after a tap; it waits now, and was green five times each on Android 11 and 16 (#200).
+- 2026-12-31, open: Android 11 can show Android Auto instead of the start screen after a touch of "Home", once the design was switched between light and
+  dark. Guppy begins and ends Android's car mode for that (`AndroidDeviceControl.setNight`). It seems that Android's home key sometimes keeps the car mode it saw
+  in between; the log shows Android itself starting the car's home page. Seen in "two networks" on API 30: run 53050585642 and, the same page, a night run on main (52657707443).
+- 2027-01-01, open: when a teacher tablet ends a class while it shows its screen, by a reset or the sign-out, `Classroom.end` sends the devices "off" and
+  closes the connection at once, so "off" can get lost. A device then goes on showing until no teacher is connected to it any more; with one teacher
+  only that is at once. Seen in "teacher" (run 53058434475), which ran across midnight, where the tablet is emptied for the new day.
+- 2027-01-01: a reset took its cover off a monitor as soon as the app there had ended, while Android still showed the last picture of that app for
+  about five seconds (run 53066796224, three of five on API 36). The cover now stays on the monitor until the reset has ended.
+- 2027-01-01, open: a kiosk with one app opened the app, and the start screen came to the front once more 50 ms later and stayed there. Seen once in
+  five in "pupil" on Android 16 (run 53066796224). The app opens with a touch.
+- 2027-01-01, open: after a lock Guppy opens the app that was in front before, and can take one for it that is open on a monitor. Android mostly leaves that
+  app on the monitor, but can also bring it to the tablet. Seen in "lessons" on Android 16 (run 53072332910, one of five).
+- 2027-01-01: if the Keystore of Android fails for a moment, Guppy tries again before it makes a new key for the classroom; the certificate would not fit that one.
+- 2027-01-01, open: once in 18 starts of the "Brave" test on Android 11 a tablet refused the teacher for a minute (run 53072332910). Cause not known; the
+  test now keeps the log of the tablet.
+- 2027-01-01, open: on a slow emulator with Android 16 the app stood still for five seconds while it waited for the emulator to draw (once, run 53072332910).
+- 2027-01-01: on a slow tablet with Android 11 the keyboard that a reset wakes behind its cover could come back seconds later and lie over the
+  button "Done" of the QR setup: a late answer renews the wish that Android's window remembers (recorded: `ImeInsetsSourceConsumer.requestShow`). The
+  start screen now closes a keyboard when nobody is in a text field. On busy emulators it stayed open in 4 of 90 restarts before, and in 0 of 180 since;
+  4 times it came and was closed.
+- 2027-01-01: on Android 11 two letters typed after the start of a recording arrived in the wrong order in 2 of 11 runs of "lessons". The log shows
+  that asking for the recording puts Google's keyboard to sleep and the next letter wakes it, before this work too; the test had sent six letters
+  within a few milliseconds, which is the likely cause. It now types one after the other. Not seen on a real tablet.
+- 2027-01-01: when LocalSend needs more than seven seconds to start, as once on the emulator with Android 16, the 15 seconds for its name run
+  out. It then opens with the name it made up and gets the right one the next time it is opened. So decided in [LOCALSEND.md](LOCALSEND.md).
+- 2027-01-01: when Guppy updates itself on Android 16, Android can start its start screen in the moment in which it deletes the old file of the app.
+  That start fails inside Android, before any code of Guppy runs, and "the app has not crashed" in "setups" is red (run 53117358619, one of three). The
+  new version ran 0.4 seconds later, with everything in place. Nothing to change in Guppy; the test stays as strict as it is.
+- 2027-01-01: Google's YouTube app can hand a link on to Brave seconds after it has opened it itself. In the test "standard apps" the greeting of Brave then
+  lay over the start screen and the music part was red (run 53125212015, Android 11). The test now ends YouTube before it goes on.

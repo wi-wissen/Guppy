@@ -123,7 +123,7 @@ threading.Thread(target=web.serve_forever, daemon=True).start()
 PAGE, OTHER = (f"http://10.0.2.2:{web.server_port}/{name}" for name in ("lessons", "other"))
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "classroom.json": {"private_key": private},
     "desktop.json": {"bookmarks": [{"title": "Lessons", "url": PAGE}, {"title": "Other", "url": OTHER}]},
     # A website that opens in the browser otherwise, a list of one website, and one of which nothing is on this tablet.
