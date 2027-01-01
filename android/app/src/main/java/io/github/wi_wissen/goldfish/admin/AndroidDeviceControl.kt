@@ -9,6 +9,7 @@ import android.app.UiModeManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
+import android.app.admin.SystemUpdatePolicy
 import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
@@ -41,6 +42,7 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
+import io.github.wi_wissen.goldfish.updates.AndroidUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
@@ -543,6 +545,17 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     }
 
     override fun reboot() = dpm.reboot(admin)
+
+    override fun setSystemUpdates(atOnce: Boolean?) = dpm.setSystemUpdatePolicy(
+        admin,
+        when (atOnce) {
+            true -> SystemUpdatePolicy.createAutomaticInstallPolicy()
+            false -> SystemUpdatePolicy.createWindowedInstallPolicy(AndroidUpdates.WINDOW_START, AndroidUpdates.WINDOW_END)
+            null -> null
+        },
+    )
+
+    override fun waitingSystemUpdate(): Long? = dpm.getPendingSystemUpdate(admin)?.receivedTime?.takeIf { it > 0 }
 
     @Suppress("DEPRECATION") // the only way without erasing the tablet
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)

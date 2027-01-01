@@ -29,7 +29,7 @@ class QrSetupTest {
     /** Made by the web installer, open and sealed. */
     @Test
     fun opensWhatTheWebsiteMade() {
-        assertEquals(6, codes.size)
+        assertEquals(7, codes.size)
         for (made in codes) {
             val name = made.text("name")
             val text = made.text("text")!!
@@ -44,6 +44,7 @@ class QrSetupTest {
             assertEquals(name, files.mapValues { (it.value as Node.Str).value }, setup.files.entries.associate { it.key.fileName to it.value.decodeToString() })
             val config = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile(" R204", "07 ")), null, setup.admin).getOrNull()
             assertEquals(name, "r204-07", config?.device?.name)
+            assertEquals(name, content.text("updates"), config?.device?.updates)
             assertEquals(name, setup.admin, config?.admin)
             assertFalse("pbkdf2" in setup.toString())
         }

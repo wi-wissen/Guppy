@@ -7,6 +7,8 @@ import io.github.wi_wissen.goldfish.config.CryptHash
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.NetworkConfig
 import io.github.wi_wissen.goldfish.config.ServerConfig
+import io.github.wi_wissen.goldfish.config.UpdateProgress
+import io.github.wi_wissen.goldfish.config.Versions
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +40,8 @@ class SchoolServerTest {
 
     private val key = Base64.getEncoder().encodeToString(Random.nextBytes(32))
     private val device = DeviceIdentity("abc123", "r204-07")
-    private val inventory = Inventory("r204", "07", model = "SM-X210", serial = "R52", version = "Guppy 0.1.0", ipAddresses = listOf("10.0.0.5"))
+    private val inventory = Inventory("r204", "07", model = "SM-X210", serial = "R52", version = "Guppy 0.1.0",
+        versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "14", LocalDate.parse("2026-11-05"), UpdateProgress.WAITING, LocalDate.parse("2026-12-30")), ipAddresses = listOf("10.0.0.5"))
     private val servers = ArrayList<FoundServer>()
     private val sync = ServerSync(device) { servers }
 

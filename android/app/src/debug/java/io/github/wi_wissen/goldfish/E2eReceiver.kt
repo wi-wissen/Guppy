@@ -147,6 +147,8 @@ class E2eReceiver : BroadcastReceiver() {
             // The language of the keyboard and the one of the tablet.
             "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.run { languageTag.ifEmpty { locale } }} " +
                 graph.context.resources.configuration.locales[0].toLanguageTag()
+            "versions" -> return JSONObject(graph.versions().toMap()).toString()
+            "unused" -> graph.androidUpdates.laidAside -= 3_600_000L // as if an hour had passed since somebody laid it aside
             "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
@@ -219,6 +221,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("finished", graph.state.finished)
             .put("missing_switches", JSONArray(graph.missingSwitches().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
+            .put("updates", graph.config.settings()?.device?.updates)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)
             .put("resetting", graph.reset.status.value is ResetState.Running)

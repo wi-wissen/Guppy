@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import io.github.wi_wissen.goldfish.kiosk.TemporaryKiosk
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetReport
+import io.github.wi_wissen.goldfish.updates.AndroidUpdates
 
 /**
  * Small facts that must be readable before the user storage is unlocked, so they lie in the
@@ -33,6 +34,16 @@ class LocalState(context: Context) {
     var pageOpen: Boolean
         get() = prefs.getBoolean("page_open", false)
         set(value) = prefs.edit(commit = true) { putBoolean("page_open", value) }
+
+    /** An update of Android was asked for, see AndroidUpdates. */
+    var androidUpdate: AndroidUpdates.Asked?
+        get() = prefs.getInt("android_update_boot", -1).takeIf { it >= 0 }
+            ?.let { AndroidUpdates.Asked(it, prefs.getLong("android_update_until", 0), prefs.getBoolean("android_update_person", false)) }
+        set(value) = prefs.edit(commit = true) {
+            putInt("android_update_boot", value?.boot ?: -1)
+            putLong("android_update_until", value?.until ?: 0)
+            putBoolean("android_update_person", value?.byPerson ?: false)
+        }
 
     /** See LocalSendNamer. */
     var localSendName: String?

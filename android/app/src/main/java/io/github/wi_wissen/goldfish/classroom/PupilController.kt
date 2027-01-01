@@ -328,7 +328,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         }
 
         override fun checkForUpdates() {
-            graph.scope.launch { graph.updater.run() }
+            graph.updateNow()
         }
 
         override fun encodeThumbnail(thumbnail: Frame): ByteArray? {

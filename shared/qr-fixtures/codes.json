@@ -109,6 +109,26 @@
           "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
         }
       }
+    },
+    {
+      "name": "open, one tablet that stays on the test version",
+      "code": null,
+      "text": "0.nVNdb-o4EP0ryOpbaSEJNIDUhwQClPIVUr5yXa2cxARD4qR2QggV__3KhLLdlXar3Xmw7HNmxp4540_AoigELcDkag2UAU1DBzPQAlUVlAGLAgxaIMHI3WIGygB5IaGgBWJn723kB75Fcv3p7qkq7E7TjLaWmV3dd1_aZjTsaNVJJ7tTTuNGdZCG6anxQSo0V4dSf2qr0f3BnycnEtyP1HVTbue93QiUQYj--QJDNyzjaC66W3fdm0VOX6_ifnbXIItGV7bcvdkgmpcnleHb2BkPXnd65jYX3VHtfjKwFVX-mHNQBmnsoQTzS1k8IdQHZbAhgUA-AcVJFrH9445H4hWfkJZKEBww4ySiELRKUrmAMrIh4nzxEADnxBMABJa7TQMMQfmLihHnWcSuND6iMA7wQ5FB-JwhPUMKysANEOdCj5_vjxk5oAT_scd5kfZBmG70XsalydQYW1a_NJ29LLQ3o_RqrC8shNRR9MCh4xNqS8xe7RNvZ2jC9F794IRzsTWcsJnapvZlulhGmViTkyv7ib2EkJr5-G1-nAi3dkdWRy87xd2lDV3zre0omSv-sG4snWTGmNYNjrW4rdVwjVORZkBildKnD1yvQ0jv_e-Z_29aCKl4ut6MPFQxO0q2iJvH6kAzX49cPw5c5ahN0MjpOCubbRqqt4qmDs_I1Msnama09Vcjl96wdthDSGd2KvVSri1XfbJ_6WxVkm8ujZE9ye3r9eFqFriKmThynWPr0kdd85-fIaSXNhvjzr9JIDQv5KY48Rg5YP4l9y-h7W2iKApxoS36NkxFhMB_FdAt4u9Rzi2qYFIWFAQPnVal4laK6RN2Ljbv12l8vzyPY3bA7OdRvI2gvdpunZXObUvK1ssgR8s6HS6TAFtS6ihmsrakk70c5_bKfP6zC4h6LCLez_egOP5e961q8cHcPfKvZUfMf7z-sUf0rQUQ8Chl7tWrKO6vNPGpgARdlWSlVn9SG03kuB7e_NfzV2svjX0vSj2ffwM",
+      "content": {
+        "room": "r204",
+        "number": "07",
+        "role": "teacher",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "main": "pbkdf2-sha256$600000$EBESExQVFhcYGRobHB0eHw$8iV8F2SckQ8iAdyt/LTNbNJKjBwc9VFM4+OJZ372qUs",
+        "updates": "testing",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
     }
   ]
 }

@@ -44,7 +44,9 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.compose.ui.res.stringResource
 import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.monitors
 import io.github.wi_wissen.goldfish.isDark
@@ -104,7 +106,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
 
     init {
         val state = graph.pupil.service.flatMapLatest { it?.state ?: flowOf(null) }
-        val note = combine(state, graph.pupil.rebootNotice, graph.capture.recording) { pupil, notice, recording -> showsNote(pupil, recording) || notice != null }
+        val note = combine(state, graph.pupil.rebootNotice, graph.capture.recording, graph.updateNotice) { pupil, notice, recording, updating -> showsNote(pupil, recording) || notice != null || updating }
         val window = graph.pupil.service.flatMapLatest { it?.shown ?: flowOf(null) }.map { it?.mode == ShowMode.WINDOW }
         val cover = graph.kiosk.screen.map { it.held || it.covered }
         scope.launch {
@@ -357,7 +359,9 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         val notice by graph.pupil.rebootNotice.collectAsStateWithLifecycle()
         var open by remember { mutableStateOf(false) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            notice?.let { RebootNotice(it) }
+            notice?.let { RebootNotice(stringResource(R.string.reboot_notice, it.toString())) }
+            val updating by graph.updateNotice.collectAsStateWithLifecycle()
+            if (updating) RebootNotice(stringResource(R.string.update_notice))
             val current = pupil ?: return@Column
             val state by current.state.collectAsStateWithLifecycle()
             val recording by graph.capture.recording.collectAsStateWithLifecycle()
