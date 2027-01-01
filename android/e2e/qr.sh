@@ -206,15 +206,23 @@ restart() {
     reconnect locked_since_start 60
 }
 booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
-restart
-if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
-sh_ "dumpsys input_method | grep -E 'mShowRequested|mInputShown|mImeWindowVis'"
-if until_ 40 named; then ok "and after a restart"; else bad "and after a restart" "$(top)"; on_screen; fi
-tap "Done"
-guest() { shows "Guest" || shows "Guest · qr-03"; }
-start_screen() { on_top HomeActivity && guest && ! shows "Done"; }
-if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen
-    sh_ dumpsys input_method > "$OUT/ime.txt"; sh_ dumpsys window windows > "$OUT/win.txt"; shot ime; fi
-timeout 60 adb logcat -d > "$OUT/log.txt" 2>/dev/null
-grep "waker" "$OUT/log.txt"
+busy=()
+for _ in $(seq "$BUSY"); do yes > /dev/null & busy+=($!); done
+echo "busy: $BUSY"
+for look in 1 2 3 4 5; do
+    restart
+    if until_ 180 reset_done; then ok "$look: the reset ran"; else bad "$look: the reset ran" "$(state)"; fi
+    for second in 1 2 3 4 5 6 7 8 9 10; do
+        if keyboard; then
+            bad "$look: no keyboard ($second)"
+            sh_ dumpsys input_method > "$OUT/ime-$look-$second.txt"; shot "ime-$look-$second"
+            sh_ dumpsys window windows > "$OUT/win-$look-$second.txt"
+            sh_ "dumpsys input_method | grep -E 'mShowRequested|mInputShown|mImeWindowVis'"
+        fi
+        sleep 2
+    done
+    timeout 120 adb logcat -d > "$OUT/log-$look.txt" 2>/dev/null
+    grep "waker\|emptied keyboard" "$OUT/log-$look.txt" | tail -60
+done
+kill "${busy[@]}"
 complete=1
