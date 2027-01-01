@@ -209,6 +209,9 @@ booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
 restart
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
 if until_ 40 named; then ok "and after a restart"; else bad "and after a restart" "$(top)"; on_screen; fi
+# It came seconds after the cover of the reset had gone, and lay over the button.
+sleep 5
+if keyboard; then bad "no keyboard lies over it after a restart"; shot qr-2-keyboard-restart; else ok "no keyboard lies over it after a restart"; fi
 tap "Done"
 guest() { shows "Guest" || shows "Guest · qr-03"; }
 start_screen() { on_top HomeActivity && guest && ! shows "Done"; }
