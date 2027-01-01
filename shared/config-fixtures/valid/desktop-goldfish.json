@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "daily_restart": "on",
+  "keep_files": {
+    "keep": "off"
+  },
+  "account_name": "Schule am Meer"
+}

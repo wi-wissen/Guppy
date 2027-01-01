@@ -4,9 +4,9 @@ Goldfish for Android tablets. Guppy turns tablets into shared devices of a schoo
 are tidy again. It reads the same configuration files as [Goldfish OS](https://goldfish-os.de/), and both are
 being built to work together in one classroom.
 
-> **Proof of Concept.** Guppy works in emulators with Android 11 and 16. It has never been tried on a real tablet, has no
-> signing key of its own yet, and is not for productive use. There is no release: the website offers a preview app, for tests only.
-> Once the permanent key exists, tablets with a preview have to be reset ([docs/RELEASING.md](docs/RELEASING.md#the-preview-app)). [docs/STATUS.md](docs/STATUS.md) says where the project stands.
+> **Proof of Concept.** Guppy works in emulators with Android 11 and 16. It has never been tried on a real tablet, and is not
+> for productive use. There is no stable version: the website offers a test version that updates itself with every tested change
+> ([docs/RELEASING.md](docs/RELEASING.md)). [docs/STATUS.md](docs/STATUS.md) says where the project stands.
 
 - **Forgets everything.** One shared guest account; downloads, photos, browser history and app data are gone
   after a restart.
@@ -22,7 +22,7 @@ USB cable that carries data. For the QR code: a Wi-Fi, and the code on a screen 
 
 1. Reset the tablet and finish the assistant without a Google account.
 2. Turn on USB debugging and connect the tablet.
-3. Open the [web installer](https://guppy.wi7.net/install/?cable), enter an admin password, room and number, and the Wi-Fi if you like, click "Set up".
+3. Open the [web installer](https://guppy.wi7.net/install/?cable), enter an admin password and a main password, room and number, and the Wi-Fi if you like, click "Set up".
 
 [With a QR code](https://guppy.wi7.net/docs/cable/) a tablet needs no cable and no computer beside it. The page shows what each way can do.
 
@@ -69,7 +69,8 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 Android's bar is closed, so Guppy shows them, only those of the apps with `"notifications": true` in `android.json`: as a card at
 the top with a short sound, and in the list. That needs the access to notifications; without it nobody sees any, and the list
 says so. The rule is the same on teachers' tablets. LocalSend receives only while it is
-open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
+open, and says nothing about a waiting request. With the accessibility service on it carries the name of the tablet
+([why](docs/LOCALSEND.md)).
 
 ## Building
 

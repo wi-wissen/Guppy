@@ -16,6 +16,7 @@ import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.kiosk.HomeGuard
+import io.github.wi_wissen.goldfish.localsend.LocalSendNaming
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +43,7 @@ class GuppyAccessibilityService : AccessibilityService() {
     private var nameless: Job? = null
     private var quietUntil = 0L
     private val homeGuard by lazy { HomeGuard(this, graph) }
+    private val localSend by lazy { LocalSendNaming(this, graph, scope) }
     private var guarding: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -73,7 +75,10 @@ class GuppyAccessibilityService : AccessibilityService() {
         graph.overlays.panel.value?.windowsChanged()
         rememberPage(event)
         if (choosesPictures(event)) closePictures(event.packageName.toString())
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            cameForward(event.packageName?.toString())
+            localSend.cameForward(event.packageName?.toString())
+        }
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         if (guard.onePage && isWithin(event)) return

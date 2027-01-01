@@ -34,6 +34,11 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("page_open", false)
         set(value) = prefs.edit(commit = true) { putBoolean("page_open", value) }
 
+    /** See LocalSendNamer. */
+    var localSendName: String?
+        get() = prefs.getString("localsend_name", null)
+        set(value) = prefs.edit(commit = true) { putString("localsend_name", value) }
+
     /** Set at the finish of a setup without a computer's page for this one tablet: its name stays until somebody has seen it. */
     var nameToShow: Boolean
         get() = prefs.getBoolean("name_to_show", false)

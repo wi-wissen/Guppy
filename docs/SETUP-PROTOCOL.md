@@ -23,6 +23,12 @@ although `dumpsys account` lists none (seen on an emulator, API 36). Repeat the 
 Files: `device.json` and `admin.json` (required), `network.json`, `classroom.json`,
 `netdrives.json`, `desktop.json`, `server.json`, `android.json` and the wallpaper picture named in
 `desktop.json`, always written as `wallpaper` (optional). Any other name is refused.
+`admin.json` holds two passwords: `password`, the admin password for teaching, and `root_password`, the main password for everything.
+Each has at least 12 characters, and they are different. A file on its own may hold one of them only; the installer asks for the other one, and
+the tablet refuses a finish without both. It stores a hash of each, never a password. `classroom.json` holds `private_key` alone. The form
+with `school_public_key` comes from the school server only and is refused here. A pupil tablet signs its own certificate with the key and then
+deletes it, see [The classroom's certificate](#the-classrooms-certificate).
+
 Limits: 256 KiB per JSON file, 20 MiB for the wallpaper. Files are staged and take effect with the finish.
 Writing a file again replaces the staged one.
 
@@ -41,7 +47,7 @@ after six taps on its first screen, loads the app and makes it the device owner.
 | Key (`android.app.extra.PROVISIONING_…`) | Value |
 | --- | --- |
 | `DEVICE_ADMIN_COMPONENT_NAME` | `APP/.admin.AdminReceiver`, with the full class name |
-| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel. A preview app has its version in the address |
+| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel. A preview app, offered only while the signing key is missing, has its version in the address |
 | `DEVICE_ADMIN_SIGNATURE_CHECKSUM` | SHA-256 of the signing certificate, base64url without `=` |
 | `LEAVE_ALL_SYSTEM_APPS_ENABLED` | `true` |
 | `WIFI_SSID`, `WIFI_PASSWORD`, `WIFI_SECURITY_TYPE`, `WIFI_HIDDEN` | from `network.json`; Android needs them readable |
@@ -50,7 +56,7 @@ after six taps on its first screen, loads the app and makes it the device owner.
 The settings are the raw DEFLATE of a UTF-8 JSON object, at most 256 KiB unpacked:
 
 ```json
-{"room": "r204", "number": "07", "role": "pupil", "admin": "pbkdf2-sha256$600000$<salt>$<hash>", "files": {"network.json": "<text of the file>"}}
+{"room": "r204", "number": "07", "role": "pupil", "admin": "pbkdf2-sha256$600000$<salt>$<hash>", "main": "pbkdf2-sha256$600000$<salt>$<hash>", "files": {"network.json": "<text of the file>"}}
 ```
 
 - `room` and `number`: what is missing the tablet asks for. Never a number without a room; a key without a value is left out. If they
@@ -62,15 +68,17 @@ The settings are the raw DEFLATE of a UTF-8 JSON object, at most 256 KiB unpacke
   | the room | asks for both, the room is filled in and can be changed |
   | both: one code per tablet | asks nothing and shows its name large |
 
-- `admin`: the hash of the admin password in the form in which the app stores it: PBKDF2-HMAC-SHA256 of the password in NFC, 16 bytes of
-  salt, 32 bytes, both in base64 without `=`. The password itself is in no code. The app keeps the hash as it is. Over USB
-  nothing changes: there `admin.json` holds the password, and a hash is refused.
+- `admin` and `main`, both required: the hashes of the admin password and the main password in the form in which the app stores them:
+  PBKDF2-HMAC-SHA256 of the password in NFC, 16 bytes of salt, 32 bytes, both in base64 without `=`. The passwords themselves are in no code.
+  The app keeps the hashes as they are. Over USB nothing changes: there `admin.json` holds the passwords, and a hash is refused.
+  The second hash costs 80 bytes. A code with Wi-Fi, school key and pairing key has 1,520 bytes open and 1,580 sealed, 131 or 135 dots a side
+  instead of 127 or 131.
 - `files`: never `device.json`, `admin.json` or a wallpaper.
 
 `guppy` is the text of these settings, open or sealed, each part base64url without `=`:
 
-- `0.<data>`: open. **Whoever has a photo of it has the Wi-Fi, the school's key and the pairing key**, and can try admin passwords without
-  a limit. So the page wants at least 12 characters for the password, never prints such a code, and hides it after three minutes or
+- `0.<data>`: open. **Whoever has a photo of it has the Wi-Fi, the school's key and the pairing key**, and can try passwords without
+  a limit. That is one reason for at least 12 characters. The page never prints such a code, and hides it after three minutes or
   when the page loses the focus. It is the default for one tablet.
 - `1.<salt>.<iv>.<data>`: sealed with a setup code of ten characters. Key: PBKDF2-HMAC-SHA256, 600,000 rounds, 16 bytes of salt, 32
   bytes; password: the setup code in upper case without `-` and spaces (alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`; `O` counts as
@@ -208,6 +216,23 @@ Output: `Broadcast completed: result=<code>, data="<json>"`.
 - `result=0`: the receiver did not run, or the setup is already finished (then `status` fails too).
 
 After a successful finish the provider and the receiver are disabled.
+
+## The classroom's certificate
+
+A pupil tablet proves its name to a teacher with an SSH host certificate for its own key and exactly that name, signed with the school's key and
+without an end. In daily use it holds the public half of the school's key only. Where the certificate comes from:
+
+| | With a school server | Without one |
+| --- | --- | --- |
+| At the setup | the tablet reports its name (`/v1/report`), then `POST /v1/classroom/host-certificate` with its public key | it signs once with the `private_key` of `classroom.json`, then deletes that key |
+| A new name | by itself, right after the report | `classroom.json` once more: "Device setup", page "Device", "Choose file" |
+| A new school key | by itself, with the next settings | a new setup |
+
+Until it has a certificate that fits, the tablet is not in the classroom, and "Device setup" says why. If another device had the name in the last
+14 days, the server refuses (409) until somebody removes the old device in the app "Schulserver".
+
+A fixed teacher tablet needs the private key. It has it from `classroom.json`, or from the `locked_key` of the school server: the same key,
+encrypted by OpenSSH with the admin password of the school. "Classroom" asks for that password once and keeps the key encrypted.
 
 ## The arrangement of a tablet
 

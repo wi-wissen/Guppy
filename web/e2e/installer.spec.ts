@@ -5,7 +5,14 @@ import { readZip } from "../src/config/zip";
 const file = (name: string, data: unknown) => ({
   name, mimeType: "application/json", buffer: Buffer.from(typeof data === "string" ? data : JSON.stringify(data, null, 2)),
 });
-const ADMIN = file("admin.json", { version: 1, password: "example-secret" });
+const PASSWORDS = { version: 1, password: "example-secret", root_password: "example-main-secret" };
+const ADMIN = file("admin.json", PASSWORDS);
+/** Types both passwords, each twice. */
+async function typePasswords(page: Page, admin = PASSWORDS.password, main = PASSWORDS.root_password): Promise<void> {
+  for (const [label, text] of [["Admin password", admin], ["Repeat the admin password", admin], ["Main password", main], ["Repeat the main password", main]] as const) {
+    await page.getByLabel(label, { exact: true }).fill(text);
+  }
+}
 
 /** Everything a page asks for, every message and error of its console. */
 function watch(page: Page) {
@@ -219,7 +226,7 @@ test.describe("many tablets", () => {
     await page.getByTestId("many").getByRole("checkbox").check();
     await expect(page.getByTestId("connect")).toBeHidden();
     await page.getByTestId("station-start").click();
-    await expect(page.getByLabel("Admin password")).toBeDisabled();
+    await expect(page.getByLabel("Admin password", { exact: true })).toBeDisabled();
     const rows = page.getByTestId("station-row");
     await expect(rows).toHaveCount(3);
     for (let i = 0; i < 3; i++) await expect(rows.nth(i)).toHaveAttribute("data-state", "done", { timeout: 15_000 });
@@ -238,7 +245,7 @@ test.describe("many tablets", () => {
     await expect(page.getByTestId("next-name")).toContainText("r205-7 was already given to another tablet.");
     expect(JSON.parse((await page.getByTestId("policy").textContent())!)).toEqual([{ devices: [{ vendor_id: 1256 }], urls: [new URL(page.url()).origin] }]);
     await page.getByTestId("station-stop").click();
-    await expect(page.getByLabel("Admin password")).toBeEnabled();
+    await expect(page.getByLabel("Admin password", { exact: true })).toBeEnabled();
     const [list] = await Promise.all([page.waitForEvent("download"), page.getByTestId("station-save").click()]);
     expect(await readFile(await list.path(), "utf8")).toContain("r205-7");
     expect(seen.console).toEqual([]);
@@ -279,7 +286,8 @@ test.describe("configuration", () => {
     await expect(page.getByTestId("start")).toBeEnabled();
     await row.getByRole("button", { name: "Remove network.json" }).click();
     await expect(row).toHaveCount(0);
-    await page.getByLabel("Repeat the password").fill("other");
+    await page.getByLabel("Repeat the main password").fill("other");
+    await expect(page.getByTestId("missing")).toContainText("the main password, twice the same");
     await expect(page.getByTestId("start")).toBeDisabled();
   });
 
@@ -345,16 +353,22 @@ test.describe("forms", () => {
       .map(({ name, bytes }) => [name, name.endsWith(".json") ? JSON.parse(Buffer.from(bytes).toString()) : bytes.length]));
   };
 
-  test("need nothing but password, room and number", async ({ page }) => {
+  test("need nothing but two passwords, room and number", async ({ page }) => {
     await page.goto("install/?apk");
     const missing = page.getByTestId("missing");
-    await expect(missing).toContainText("the admin password, twice the same, room and number, the app, the saved settings, a connected tablet");
+    await expect(missing).toContainText("the admin password, twice the same, the main password, twice the same, room and number, the app, the saved settings, a connected tablet");
     await expect(page.getByTestId("save-first")).toHaveCount(0);
-    await page.getByLabel("Admin password").fill("example-secret");
-    await page.getByLabel("Repeat the password").fill("example");
+    await typePasswords(page, "example-secret", "example-secret");
+    await expect(page.getByText("must be different")).toBeVisible();
+    await expect(missing).toContainText("marked in red");
+    await typePasswords(page, "eleven char");
+    await expect(page.getByText("At least 12 characters.", { exact: true })).toBeVisible();
+    await typePasswords(page);
+    await page.getByLabel("Repeat the admin password").fill("example");
     await expect(page.getByText("The two are not the same.")).toBeVisible();
     await expect(missing).toContainText("the admin password");
-    await page.getByLabel("Repeat the password").fill("example-secret");
+    await expect(missing).not.toContainText("the main password");
+    await page.getByLabel("Repeat the admin password").fill("example-secret");
     await page.getByLabel("Room").fill("r7");
     await page.getByLabel("Number", { exact: true }).fill("01");
     await expect(missing).toHaveText("Still missing: the app, the saved settings, a connected tablet");
@@ -365,11 +379,11 @@ test.describe("forms", () => {
     await expect(page.getByTestId("save-first")).toHaveCount(0);
     await expect(missing).toHaveText("Still missing: the app, a connected tablet");
     const files = await saved(page);
-    expect(files).toEqual({ "admin.json": { version: 1, password: "example-secret" }, "classroom.json": { version: 1, private_key: expect.stringMatching(/^-----BEGIN OPENSSH/) } });
+    expect(files).toEqual({ "admin.json": PASSWORDS, "classroom.json": { version: 1, private_key: expect.stringMatching(/^-----BEGIN OPENSSH/) } });
     // The next time: the same key, and nothing to save.
     await page.goto("install/?apk");
     await page.getByTestId("files").setInputFiles(await download.path().then(async (path) => ({ name: "guppy-settings.zip", mimeType: "application/zip", buffer: await readFile(path) })));
-    await expect(page.getByLabel("Admin password")).toHaveValue("example-secret");
+    await expect(page.getByLabel("Admin password", { exact: true })).toHaveValue("example-secret");
     await expect(missing).toHaveText("Still missing: room and number, the app, a connected tablet");
     expect(await saved(page)).toEqual(files);
   });
@@ -391,7 +405,21 @@ test.describe("forms", () => {
     await page.getByTestId("key-none").click();
     await expect(topic(page, "classroom")).toContainText("Off: tablets cannot be seen");
     await expect(missing).not.toContainText("saved settings");
-    expect(await saved(page)).toEqual({ "admin.json": { version: 1, password: "example-secret" } });
+    expect(await saved(page)).toEqual({ "admin.json": PASSWORDS });
+  });
+
+  test("ask for the password that a file does not have", async ({ page }) => {
+    await page.goto("install/?cable");
+    const missing = page.getByTestId("missing");
+    await page.getByTestId("files").setInputFiles(file("admin.json", { version: 1, password: "example-secret" }));
+    await page.getByTestId("key-none").click();
+    await expect(page.getByLabel("Admin password", { exact: true })).toHaveValue("example-secret");
+    await expect(missing).toContainText("Still missing: the main password, twice the same, room and number");
+    await expect(page.getByText("root_password")).toHaveCount(0);
+    await page.getByLabel("Main password", { exact: true }).fill(PASSWORDS.root_password);
+    await page.getByLabel("Repeat the main password").fill(PASSWORDS.root_password);
+    await expect(missing).not.toContainText("password");
+    expect(await saved(page)).toEqual({ "admin.json": PASSWORDS });
   });
 
   test("find a free app", async ({ page }) => {
@@ -527,13 +555,12 @@ test.describe("QR code", () => {
     await page.getByTestId("way-qr").click();
     await expect(page.getByTestId("connect")).toBeHidden();
     await expect(page.getByTestId("make")).toBeDisabled();
-    await expect(page.getByTestId("missing")).toHaveText("Still missing: the admin password, twice the same, the app, the saved settings");
+    await expect(page.getByTestId("missing")).toHaveText("Still missing: the admin password, twice the same, the main password, twice the same, the app, the saved settings");
     // A number belongs to a room.
     await page.getByLabel("Number", { exact: true }).fill("7");
     await expect(page.getByTestId("missing")).toContainText("room and number");
     await page.getByLabel("Number", { exact: true }).fill("");
-    await page.getByLabel("Admin password").fill("example-secret");
-    await page.getByLabel("Repeat the password").fill("example-secret");
+    await typePasswords(page);
     await Promise.all([page.waitForEvent("download"), page.getByTestId("save-now").click()]);
     await expect(page.getByTestId("missing")).toHaveText("Still missing: the app");
   });
@@ -599,12 +626,10 @@ test.describe("QR code", () => {
     await expect(page.getByTestId("qr")).toHaveCount(0);
     await page.getByLabel("Room", { exact: true }).fill("r8");
     await expect(page.getByTestId("make")).toBeVisible();
-    // Open only if somebody wants it, and with a long password.
+    // Open only if somebody wants it, and never with a short password.
     await page.getByTestId("protect").getByRole("checkbox").uncheck();
-    await expect(page.getByTestId("weak")).toHaveCount(0);
-    await page.getByLabel("Admin password").fill("short");
-    await page.getByLabel("Repeat the password").fill("short");
-    await expect(page.getByTestId("weak")).toContainText("at least 12 characters");
+    await expect(page.getByTestId("make")).toBeEnabled();
+    await typePasswords(page, "short");
     await expect(page.getByTestId("make")).toBeDisabled();
   });
 
@@ -663,13 +688,24 @@ test.describe("without the demo", () => {
     await page.goto("de/install/?cable");
     await expect(page.getByLabel("Version")).toHaveValue("stable");
     await expect(page.getByLabel("Version").locator("option")).toHaveText(["1.0.0 (stable)", "1.1.0 (testing)"]);
+    await expect(page.getByTestId("channel")).toHaveCount(0);
+    await page.getByLabel("Version").selectOption("testing");
+    await expect(page.getByTestId("channel")).toContainText("Testversion");
   });
 
-  test("offers a preview as long as nothing is released", async ({ page }) => {
+  test("says what the test version is as long as there is no other", async ({ page }) => {
+    const testing = { version: "2027.01.01.1713", code: 17130, file: "guppy-2027.01.01.1713.apk", size: 5, sha256: "0".repeat(64), source: "a" };
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing, signer: "ab".repeat(32) } }));
+    await page.goto("install/?cable");
+    await expect(page.getByTestId("channel")).toContainText("as soon as the automatic tests have passed");
+    await expect(page.getByTestId("missing")).not.toContainText("the app");
+  });
+
+  test("offers a preview as long as the signing key is missing", async ({ page }) => {
     const preview = { version: "0.1.0-preview.7", code: 1, file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { preview, signer: "ab".repeat(32) } }));
     await page.goto("install/?cable");
-    await expect(page.getByTestId("preview")).toHaveText("Preview, for tests only.");
+    await expect(page.getByTestId("channel")).toHaveText("Preview, for tests only.");
     await expect(page.getByTestId("missing")).not.toContainText("the app");
   });
 

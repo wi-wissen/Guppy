@@ -37,6 +37,7 @@ import io.github.wi_wissen.goldfish.config.Arrangement
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.config.WebAddress
@@ -47,6 +48,7 @@ import io.github.wi_wissen.goldfish.server.text
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.arrangement
 import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.AdminRight
 import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
@@ -54,6 +56,7 @@ import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.ArrangeActions
 import io.github.wi_wissen.goldfish.ui.Arranger
+import io.github.wi_wissen.goldfish.ui.ClassroomKey
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LocalArranger
 import io.github.wi_wissen.goldfish.ui.LoginMessage
@@ -78,10 +81,19 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.InputStream
 
-/** "Geräte-Einrichtung" behind the admin password. Leaving the page closes it again. */
+/**
+ * "Geräte-Einrichtung" behind the admin password, which is for teaching, or the main password, which is for everything.
+ * Every action checks by itself what the password of this visit may do. Leaving the page closes it again.
+ */
 class AdminActivity : ComponentActivity() {
-    private val open = MutableStateFlow(false)
+    /** Of the password that was typed. Null: closed. */
+    private val right = MutableStateFlow<AdminRight?>(null)
+    private val isOpen get() = right.value != null
+
+    /** The page of the password begins with the main one. */
+    private var asksMain by mutableStateOf(false)
     private val state = MutableStateFlow(AdminState())
     private val reload = MutableStateFlow(0)
     private var testing = false
@@ -91,7 +103,7 @@ class AdminActivity : ComponentActivity() {
     private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val content = toSave
         toSave = null
-        if (uri == null || content == null || !open.value) return@registerForActivityResult
+        if (uri == null || content == null || !isOpen) return@registerForActivityResult
         lifecycleScope.launch {
             val saved = withContext(Dispatchers.IO) {
                 try {
@@ -109,7 +121,7 @@ class AdminActivity : ComponentActivity() {
     private var choosing = false
     private val chooseApp = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         choosing = false
-        if (uri == null || !open.value) return@registerForActivityResult
+        if (uri == null || !isOpen) return@registerForActivityResult
         graph.scope.launch {
             val name = runCatching {
                 contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
@@ -117,6 +129,31 @@ class AdminActivity : ComponentActivity() {
             graph.handInstall.read(name.orEmpty()) { applicationContext.contentResolver.openInputStream(uri) }
         }
     }
+    /** The same for classroom.json. */
+    private val chooseKey = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        choosing = false
+        if (uri == null || right.value != AdminRight.MAIN) return@registerForActivityResult
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) { takeKey(uri) } ?: getString(R.string.classroom_key_taken)
+            Toast.makeText(this@AdminActivity, text, Toast.LENGTH_LONG).show()
+            reload.update { it + 1 }
+        }
+    }
+
+    /** What is wrong with the file, null if the tablet has its certificate now. */
+    private fun takeKey(uri: Uri): String? {
+        val bytes = try {
+            contentResolver.openInputStream(uri)?.use { it.readUpTo(GoldfishConfig.MAX_JSON_BYTES + 1) }
+        } catch (e: Exception) { // the dialog may belong to any app
+            Log.w("Guppy", "classroom.json not read: ${e.javaClass.simpleName}")
+            null
+        } ?: return getString(R.string.classroom_key_unreadable)
+        val problems = graph.editor.setSchoolKey(bytes)
+        if (problems.isNotEmpty()) return getString(R.string.file_error, problems.first().text(resources.configuration.locales[0].language == "de"))
+        graph.applySettings()
+        return null
+    }
+
     private val inDialog get() = toSave != null || choosing
 
     /** Whoever finds the file dialog later must not get behind the password with it. */
@@ -141,21 +178,21 @@ class AdminActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        open.value = graph.repair.value == AppGraph.Repair.OPEN
+        if (graph.repair.value == AppGraph.Repair.OPEN) right.value = AdminRight.MAIN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.updater.status, graph.kiosk.screen, open, reload, merge(graph.server.state, graph.accounts.list, graph.largeUpdater.status)) { _, _, isOpen, _, _ -> isOpen }
-                    .collectLatest { isOpen -> if (isOpen) state.value = load() }
+                combine(graph.updater.status, graph.kiosk.screen, right, reload, merge(graph.server.state, graph.accounts.list, graph.largeUpdater.status)) { _, _, right, _, _ -> right }
+                    .collectLatest { right -> if (right != null) state.value = load(right) }
             }
         }
         setContent {
             SchoolTheme {
-                val isOpen by open.collectAsStateWithLifecycle()
+                val right by right.collectAsStateWithLifecycle()
                 val current by state.collectAsStateWithLifecycle()
                 val arranged by arranging.collectAsStateWithLifecycle()
                 val byHand by graph.handInstall.state.collectAsStateWithLifecycle()
                 when {
-                    !isOpen -> Login()
+                    right == null -> Login()
                     else -> {
                         val held = arranged
                         if (held == null) AdminScreen(current.copy(byHand = byHand), actions) else Arrange(held)
@@ -171,7 +208,7 @@ class AdminActivity : ComponentActivity() {
         graph.adminInFront = true
         graph.stopWaitingForHelp()
         // Back from the test of the lock page, in which the start screen has closed them.
-        if (open.value) graph.scope.launch { graph.settingsGuard.open() }
+        if (right.value == AdminRight.MAIN) graph.scope.launch { graph.settingsGuard.open() }
         super.onStart()
     }
 
@@ -188,7 +225,7 @@ class AdminActivity : ComponentActivity() {
     }
 
     private fun close() {
-        open.value = false
+        right.value = null
         // The classroom locks the tablet, or the screen goes off: kept for the next time, but not in force.
         val layout = unfinished
         unfinished = null
@@ -300,16 +337,12 @@ class AdminActivity : ComponentActivity() {
                 delay(1_000)
             }
         }
-        LoginScreen(checking, message, ::finish) { password ->
+        LoginScreen(checking, message, asksMain, { asksMain = it; if (message == LoginMessage.Wrong) message = null }, ::finish) { password ->
             checking = true
             message = null
             run {
-                when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
-                    AdminAuth.Result.Ok -> {
-                        withContext(Dispatchers.Default) { graph.openSettingsForAdmin() }
-                        open.value = true
-                        graph.startRepair()
-                    }
+                when (val answer = withContext(Dispatchers.Default) { graph.auth.check(password, if (asksMain) AdminRight.MAIN else AdminRight.ADMIN) }) {
+                    is AdminAuth.Result.Ok -> enter(answer.right)
                     AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
                     is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")
                 }
@@ -318,7 +351,14 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun load(): AdminState = withContext(Dispatchers.IO) {
+    /** The password was right. Android's settings and the repair of the tablet are for the main password only. */
+    internal suspend fun enter(with: AdminRight) {
+        if (with == AdminRight.MAIN) withContext(Dispatchers.Default) { graph.openSettingsForAdmin() }
+        right.value = with
+        if (with == AdminRight.MAIN) graph.startRepair()
+    }
+
+    private suspend fun load(right: AdminRight): AdminState = withContext(Dispatchers.IO) {
         val settings = graph.config.settings()
         val updates = graph.updater.status.value.let { it.copy(results = it.results + graph.largeUpdater.status.value.results) }
         val rule = graph.kiosk.screen.value
@@ -330,12 +370,17 @@ class AdminActivity : ComponentActivity() {
         val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
         // An address can be written in several ways; the one of the start screen counts here.
         val kioskPages = kiosk?.webApps.orEmpty().map { url -> pages.find { it.key == WebAddress.key(url) }?.url ?: url }
+        val classroom = graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig
         AdminState(
+            hasMain = right == AdminRight.MAIN,
             name = settings?.device?.name.orEmpty(),
             room = settings?.device?.room.orEmpty(),
             number = settings?.device?.number.orEmpty(),
             teacher = settings?.device?.role == DeviceRole.TEACHER,
-            schoolKey = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey?.fingerprint(),
+            schoolKey = classroom?.publicKey?.fingerprint(),
+            classroom = classroomState(classroom),
+            refused = graph.server.state.value.certificate?.let { getString(it.text()) },
+            renamedNeedsKey = classroom != null && classroom.privateKey == null && !graph.server.isUsed,
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
             version = BuildConfig.VERSION_NAME,
             androidVersion = Build.VERSION.RELEASE,
@@ -389,20 +434,58 @@ class AdminActivity : ComponentActivity() {
         )
     }
 
-    private val actions = object : AdminActions {
+    private fun classroomState(school: ClassroomConfig?): ClassroomKey = when {
+        school == null -> ClassroomKey.OFF
+        graph.rights.isTeachersDevice -> if (school.privateKey != null) ClassroomKey.READY else if (school.lockedKey != null) ClassroomKey.LOCKED else ClassroomKey.NEEDS_KEY
+        graph.certificate.current() != null -> ClassroomKey.READY
+        graph.server.isUsed -> ClassroomKey.WAITING
+        else -> ClassroomKey.NEEDS_KEY
+    }
+
+    /**
+     * What the pages do. Each action asks first whether the password of this visit is enough: a button that is only
+     * greyed out protects nothing. [AdminRight.ADMIN] is for teaching, everything about the place, the network, accounts
+     * and security needs [AdminRight.MAIN], in doubt too.
+     */
+    internal val actions: AdminActions = object : AdminActions {
+        private fun may(needed: AdminRight): Boolean = right.value.let { it != null && it >= needed }
+
+        /** The answer of an action that the page shows as text. */
+        private val needsMain get() = getString(R.string.needs_main)
+
         override fun close() = finish()
 
-        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) =
-            save { graph.editor.setDevice(room, number, teacher) }
+        override fun askMain() {
+            asksMain = true
+            right.value = null
+        }
 
-        override suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean) = save {
+        override suspend fun saveDevice(room: String, number: String, teacher: Boolean): String? {
+            if (!may(AdminRight.MAIN)) return needsMain
+            val problem = save { graph.editor.setDevice(room, number, teacher) }
+            // A new name needs a new certificate, and the server lists this tablet under it.
+            if (problem == null && graph.server.isUsed) graph.scope.launch { graph.server.run() }
+            return problem
+        }
+
+        override fun chooseKey() {
+            if (!may(AdminRight.MAIN)) return
+            choosing = true
+            try {
+                this@AdminActivity.chooseKey.launch(arrayOf("*/*"))
+            } catch (_: ActivityNotFoundException) {
+                choosing = false
+            }
+        }
+
+        override suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean) = if (!may(AdminRight.MAIN)) needsMain else save {
             val problems = graph.editor.setWifi(ssid, password, hidden)
             if (problems.isEmpty()) graph.config.settings()?.network?.wifi?.let(graph.control::setOnlyWifi)
             problems
         }
 
         override suspend fun saveKiosk(enabled: Boolean, packages: Set<String>) =
-            save { graph.editor.setKiosk(enabled, packages.toList()) }
+            if (!may(AdminRight.ADMIN)) needsMain else save { graph.editor.setKiosk(enabled, packages.toList()) }
 
         private suspend fun save(change: () -> List<Problem>): String? = withContext(Dispatchers.IO) {
             val problem = try {
@@ -416,6 +499,7 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun checkUpdates() {
+            if (!may(AdminRight.ADMIN)) return
             graph.scope.launch {
                 graph.updater.run()
                 graph.largeUpdater.run()
@@ -423,6 +507,7 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun chooseApp() {
+            if (!may(AdminRight.ADMIN)) return
             choosing = true
             try {
                 this@AdminActivity.chooseApp.launch(arrayOf("*/*")) // hardly any app knows the types of these files
@@ -432,6 +517,7 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun installApp() {
+            if (!may(AdminRight.ADMIN)) return
             graph.scope.launch { graph.handInstall.install() }
         }
 
@@ -443,58 +529,77 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun arrange() {
+            if (!may(AdminRight.ADMIN)) return
             lifecycleScope.launch { arranging.value = arrangement() }
         }
 
         override fun startKiosk(packages: Set<String>) {
+            if (!may(AdminRight.ADMIN)) return
             runCatching { graph.kiosk.startTemporary(packages.toList(), minutes = 60) }
             graph.showHome()
         }
 
-        override fun stopKiosk() = graph.kiosk.endTemporary()
+        override fun stopKiosk() {
+            if (may(AdminRight.ADMIN)) graph.kiosk.endTemporary()
+        }
 
         override fun setUsbOpen(open: Boolean) {
+            if (!may(AdminRight.MAIN)) return
             lifecycleScope.launch(Dispatchers.IO) {
                 if (open) graph.policies.openUsb() else graph.policies.lockUsb()
                 reload.update { it + 1 }
             }
         }
 
-        override fun runTest() = whileTesting { graph.deviceTest.run() }
+        override fun runTest() {
+            if (may(AdminRight.ADMIN)) whileTesting { graph.deviceTest.run() }
+        }
 
         private var peer: Peer? = null
 
-        override suspend fun inspectServer(address: String): Pair<String?, String?> = try {
-            graph.server.inspect(address).let {
-                peer = it
-                it.code to null
+        override suspend fun inspectServer(address: String): Pair<String?, String?> {
+            if (!may(AdminRight.MAIN)) return null to needsMain
+            return try {
+                graph.server.inspect(address).let {
+                    peer = it
+                    it.code to null
+                }
+            } catch (e: ServerException) {
+                null to getString(e.problem.text())
             }
-        } catch (e: ServerException) {
-            null to getString(e.problem.text())
         }
 
-        override suspend fun pairServer(password: CharArray): String? = try {
-            peer?.let { graph.server.pair(it, password) }
-            null
-        } catch (e: ServerException) {
-            getString(e.problem.text())
+        override suspend fun pairServer(password: CharArray): String? {
+            if (!may(AdminRight.MAIN)) return needsMain
+            return try {
+                peer?.let { graph.server.pair(it, password) }
+                null
+            } catch (e: ServerException) {
+                getString(e.problem.text())
+            }
         }
 
-        override suspend fun unpairServer() = graph.server.unpair()
+        override suspend fun unpairServer() {
+            if (may(AdminRight.MAIN)) graph.server.unpair()
+        }
 
-        override suspend fun syncServer() = graph.server.run()
+        override suspend fun syncServer() {
+            if (may(AdminRight.ADMIN)) graph.server.run()
+        }
 
         // In the scope of the app: a half made account must not stay because this page closes.
         override suspend fun addAccount(name: String, password: String): String? =
-            graph.scope.async { graph.accounts.add(name, password) }.await()?.let { getString(it.text()) }
+            if (!may(AdminRight.MAIN)) needsMain else graph.scope.async { graph.accounts.add(name, password) }.await()?.let { getString(it.text()) }
 
         override suspend fun removeAccount(name: String): String? {
+            if (!may(AdminRight.MAIN)) return needsMain
             val account = graph.accounts.list.value.find { it.name == name } ?: return null
             return if (graph.scope.async { graph.accounts.remove(account) }.await()) null else getString(R.string.accounts_not_removed)
         }
 
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
+            if (!may(AdminRight.MAIN)) return
             graph.openSettingsForAdmin()
             val switch = when (right) {
                 MissingRight.INPUT -> GuidedSwitch.REMOTE_CONTROL
@@ -509,19 +614,24 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun openSettings() {
+            if (!may(AdminRight.MAIN)) return
             graph.openSettingsForAdmin()
             startActivity(Intent(Settings.ACTION_SETTINGS))
         }
 
         override fun noteTest(item: TestItem, ok: Boolean) {
+            if (!may(AdminRight.ADMIN)) return
             graph.deviceTest.note(item, ok)
             reload.update { it + 1 }
         }
 
-        override fun showLockPage() = whileTesting {
-            graph.setScreenLocked(true)
-            delay(LOCK_TEST_MS)
-            graph.setScreenLocked(false)
+        override fun showLockPage() {
+            if (!may(AdminRight.ADMIN)) return
+            whileTesting {
+                graph.setScreenLocked(true)
+                delay(LOCK_TEST_MS)
+                graph.setScreenLocked(false)
+            }
         }
 
         private fun whileTesting(action: suspend () -> Unit) {
@@ -540,13 +650,17 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun reset() {
+            if (!may(AdminRight.ADMIN)) return
             graph.reset.start()
             finish()
         }
 
-        override fun reboot() = graph.control.reboot()
+        override fun reboot() {
+            if (may(AdminRight.ADMIN)) graph.control.reboot()
+        }
 
         override suspend fun removeManagement(): Boolean = withContext(Dispatchers.IO) {
+            if (!may(AdminRight.MAIN)) return@withContext false
             try {
                 if (!graph.accounts.removeAll()) return@withContext false
                 graph.removeManagement()
@@ -574,4 +688,16 @@ class AdminActivity : ComponentActivity() {
             UserManager.DISALLOW_UNINSTALL_APPS to R.string.rule_uninstall,
         )
     }
+}
+
+/** The first bytes, at most [limit]: nobody knows how large a chosen file is. */
+private fun InputStream.readUpTo(limit: Int): ByteArray {
+    val buffer = ByteArray(limit)
+    var size = 0
+    while (size < limit) {
+        val count = read(buffer, size, limit - size)
+        if (count < 0) break
+        size += count
+    }
+    return buffer.copyOf(size)
 }

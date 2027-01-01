@@ -46,7 +46,7 @@ class LinkInteropTest {
         folder = Goldfish.folder()
         service = PupilService(pupilConfig(school), device, Pictures, loopback = true).also { it.start() }
         secret("key", pem)
-        File(folder, "known_hosts").writeText("@cert-authority * ${school.publicKeyLine()}\n")
+        File(folder, "known_hosts").writeText("@cert-authority * ${school.public.line}\n")
     }
 
     @After

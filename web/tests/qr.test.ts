@@ -6,8 +6,8 @@ import { hashPassword, newSetupCode, openText, type QrContent, qrText, seal } fr
 
 const text = (value: string) => new TextEncoder().encode(value);
 const fixture = new URL("../../shared/qr-fixtures/codes.json", import.meta.url);
-interface Content { room?: string; number?: string; role: "pupil" | "teacher"; admin: string; files: Record<string, string> }
-interface Fixture { password: string; codes: { name: string; code: string | null; text: string; content: Content }[] }
+interface Content { room?: string; number?: string; role: "pupil" | "teacher"; admin: string; main: string; files: Record<string, string> }
+interface Fixture { password: string; mainPassword: string; codes: { name: string; code: string | null; text: string; content: Content }[] }
 
 const bytes = (part: string) => new Uint8Array(Buffer.from(part, "base64url"));
 const inflate = (packed: BlobPart) => new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).json();
@@ -27,7 +27,7 @@ const contentOf = ({ files, ...rest }: Content): QrContent =>
   ({ ...rest, files: new Map(Object.entries(files).map(([name, value]) => [name as ConfigFileName, text(value)])) });
 
 describe("the settings in the code", () => {
-  const { password, codes } = JSON.parse(readFileSync(fixture, "utf8")) as Fixture;
+  const { password, mainPassword, codes } = JSON.parse(readFileSync(fixture, "utf8")) as Fixture;
 
   it("open with their code only, or without one", async () => {
     const plain = codes[0]!.content;
@@ -41,7 +41,7 @@ describe("the settings in the code", () => {
     expect(await open(await openText(content), null)).toEqual(plain);
     if (process.env.GUPPY_WRITE_QR_FIXTURE) {
       const written = await Promise.all(codes.map(async (it) => ({ ...it, text: await (it.code ? seal(contentOf(it.content), it.code) : openText(contentOf(it.content))) })));
-      writeFileSync(fixture, `${JSON.stringify({ password, codes: written }, null, 2)}\n`);
+      writeFileSync(fixture, `${JSON.stringify({ password, mainPassword, codes: written }, null, 2)}\n`);
     }
   });
 
@@ -50,15 +50,17 @@ describe("the settings in the code", () => {
   });
 
   it("never have a number without a room, or an empty name", async () => {
-    const content = contentOf({ role: "pupil", admin: "x", files: {} });
-    expect(await open(await openText({ ...content, number: "07" }), null)).toEqual({ role: "pupil", admin: "x", files: {} });
-    expect(await open(await openText({ ...content, room: "", number: "" }), null)).toEqual({ role: "pupil", admin: "x", files: {} });
+    const content = contentOf({ role: "pupil", admin: "x", main: "y", files: {} });
+    expect(await open(await openText({ ...content, number: "07" }), null)).toEqual({ role: "pupil", admin: "x", main: "y", files: {} });
+    expect(await open(await openText({ ...content, room: "", number: "" }), null)).toEqual({ role: "pupil", admin: "x", main: "y", files: {} });
   });
 
-  it("hold the admin password as the app stores it", async () => {
-    const [name, rounds, salt, hash] = codes[0]!.content.admin.split("$");
-    expect([name, rounds, bytes(salt!).length, bytes(hash!).length]).toEqual(["pbkdf2-sha256", "600000", 16, 32]);
-    expect(await hashPassword(password, new Uint8Array(Buffer.from(salt!, "base64")))).toBe(codes[0]!.content.admin);
+  it("hold both passwords as the app stores them", async () => {
+    for (const [stored, typed] of [[codes[0]!.content.admin, password], [codes[0]!.content.main, mainPassword]] as const) {
+      const [name, rounds, salt, hash] = stored.split("$");
+      expect([name, rounds, bytes(salt!).length, bytes(hash!).length]).toEqual(["pbkdf2-sha256", "600000", 16, 32]);
+      expect(await hashPassword(typed, new Uint8Array(Buffer.from(salt!, "base64")))).toBe(stored);
+    }
     // Composed or decomposed: the keyboard decides, the password is the same.
     expect(await hashPassword("u\u0308", new Uint8Array(16))).toBe(await hashPassword("ü", new Uint8Array(16)));
     expect(await hashPassword("a")).not.toBe(await hashPassword("a"));

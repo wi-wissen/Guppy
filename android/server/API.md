@@ -20,8 +20,10 @@ result.updates                            // "stable", "testing" or null: the ch
 result.settings?.let { update ->          // changed files, checked with GoldfishConfig
     apply(update.files, update.wallpaper) // Map<ConfigFile, ByteArray>, ByteArray?
     update.adminPasswordHash              // crypt(3) hash for CryptHash.verify; null: keep the password you have
+    update.mainPasswordHash               // the same for the main password, each for itself
     save(result.state.applied(update))    // only now: a failed attempt is repeated next time
 }
+if (result.reported) sync.hostCertificate(result.state, deviceKey.publicKeyLine, inventory)   // for the name of the report
 ```
 
 `finder` is the app's search for `_goldfish-server._tcp` with `NsdManager`:
@@ -36,7 +38,7 @@ By hand, in "Geräte-Einrichtung", without a school key:
 ```kotlin
 val peer = sync.inspect("192.168.1.10")   // reads the certificate, sends nothing
 peer.code                                 // "ABCD EFGH IJKL MNOP": the person compares it with the server's display
-save(sync.pair(state, peer, adminPasswordOfTheServer))
+save(sync.pair(state, peer, mainPasswordOfTheServer))
 ```
 
 ## Sign-in
@@ -58,7 +60,7 @@ session.signOut()
 ```
 
 For `:classroom`:
-`TeacherPermission.WithCertificate(deviceKey, certificate.text, schoolKey.publicKeyLine())`. The key is made anew for every
+`TeacherPermission.WithCertificate(deviceKey, certificate.text, school.publicKey.line)`. The key is made anew for every
 sign-in and stays in memory. The certificate ends at midnight, as does the session; after a restart both are gone.
 A fixed teacher tablet uses the school key and needs none of this.
 
@@ -86,12 +88,16 @@ from anywhere (`:app`, `AppUpdater`). It hears only the SHA-256 of an address, b
   sent. There is no other check that could be switched off, no redirect and no proxy.
 - With `server.json`, tablet and server prove to each other that they hold the pairing key, bound to the certificate.
   Two servers with the key: paired with neither.
-- Settings: `network`, `desktop`, `netdrives`, `classroom` and `android` (one for the whole school). A file that is
+- Settings: `network`, `desktop`, `netdrives` and `android` (one for the whole school), and `school_key` beside them, which becomes
+  `classroom.json` with the public key and the locked one. The server never hands out the usable key. A file that is
   not valid stops the whole update; the tablet keeps its settings.
-- `apps` and `rooms` mean nothing on a tablet. `admin` holds only hashes, so it is not among `files`: the password's comes
-  as `adminPasswordHash` when it has changed. Store it in place of the own hash and check it with `CryptHash.verify`, off
+- `hostCertificate`: the server signs for the name of the last report. It answers 400 before the first one, then the tablet reports and asks once
+  more. `NAME_TAKEN` (409): another device had the name in the last 14 days. `NO_SCHOOL_KEY` (404): try again later. The app checks
+  what it gets (`HostCertificate.isValid`).
+- `apps` and `rooms` mean nothing on a tablet. `admin` holds only hashes, so it is not among `files`: they come as `adminPasswordHash`
+  and `mainPasswordHash` (`root_hash` beside the files), each when it has changed. Store it in place of the own hash and check it with `CryptHash.verify`, off
   the main thread. A hash `CryptHash` does not support is left out; the tablet then keeps the password it has,
-  and `ServerState.keepsOldAdminPassword` is true, for a notice in "Geräte-Einrichtung".
+  and `ServerState.keepsOldPassword` is true, for a notice in "Geräte-Einrichtung".
 - An announced server change is followed only if the new server has the announced certificate and accepts the token.
 - Channels: a fixed Goldfish OS version as channel means nothing to a tablet (`null`).
 

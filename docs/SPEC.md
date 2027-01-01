@@ -8,7 +8,7 @@ Guppy ist Goldfish für Android-Tablets. Die App macht aus Tablets gemeinsam gen
 
 Der erste Ausbau reicht für 16 Tablets, der Aufbau trägt bis 800 an einer Schule.
 
-- **Vergisst alles:** Ein gemeinsames Gastkonto, das bei jedem Start geleert wird, wie `schule` in Goldfish OS.
+- **Vergisst alles:** Ein gemeinsames Gastkonto, das bei jedem Start geleert wird, wie `guest` in Goldfish OS.
 - **Läuft allein:** Regeln, Apps und WLAN liegen auf dem Tablet. Ein Schulserver ergänzt Funktionen, vorausgesetzt wird er nie.
 - **Eine App, zwei Rollen:** Schülergerät oder Lehrertablet, festgelegt bei der Einrichtung.
 - **Ein Klassenraum:** Android und Goldfish OS nutzen dasselbe Protokoll und denselben Schulschlüssel.
@@ -59,7 +59,7 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 ### Schutz
 
-Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört und mit dem Zurücksetzen verschwindet (Lautstärke, Helligkeit, Mitdrehen, Hell oder Dunkel, Farbe, Hintergrund, Schriftgröße); alles andere geben Guppy oder die Schule vor, sichtbar höchstens zum Lesen oder hinter dem Admin-Passwort.
+Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört und mit dem Zurücksetzen verschwindet (Lautstärke, Helligkeit, Mitdrehen, Hell oder Dunkel, Farbe, Hintergrund, Schriftgröße); alles andere geben Guppy oder die Schule vor, sichtbar höchstens zum Lesen oder hinter Admin-Passwort und Hauptpasswort.
 
 | Schutz | Umsetzung |
 | --- | --- |
@@ -118,13 +118,32 @@ In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets a
 - Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Ab dem nächsten Zurücksetzen, nachdem er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die die Schule nirgends nennt: weder in der App-Liste noch im Kiosk, auf dem Startbildschirm oder in einer App-Auswahl. Lehrertablets behalten alle.
 - Jedes Tablet bekommt dieselbe Standardliste, auch ohne `android.json`: Brave mit Einstellungen für die Schule, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender und Musik von Fossify, LibreTube (YouTube), LocalSend, ToonCraft (Trickfilm), ProCraft (Malen) und CapCraft (Videoschnitt). Honeydew (Musikstudio) ist mit seinen Klängen 800 MB groß und kommt nur auf Wunsch der Schule: ein Haken auf der Website oder `extra` (Entscheidung des Maintainers vom 28. Dezember 2026). Diese vier kommen als neueste Ausgabe von GitHub; Honeydew und ProCraft (330 MB) werden nach den anderen geladen, und fehlt der Platz, bleiben sie weg. CapCraft gibt es nur für 64 Bit. `add` ergänzt Apps, `remove` nimmt welche weg, `extra` holt die auf Wunsch, `apps` nennt stattdessen die ganze Liste. (Entscheidung des Maintainers vom 27. Dezember 2026.)
 - Die Standard-Apps fragen nicht nach Rechten und öffnen ihre Dateien ohne Rückfrage. Die gleiche App von Android oder Google bleibt daneben stehen. In einen Kiosk kommen sie nur, wenn sie auf seiner Liste stehen.
+- LocalSend trägt den Namen des Tablets wie auf Goldfish OS: „r204-07“, nach der Anmeldung „mia.muster (r204-07)“. Guppy trägt ihn über den Bedienungshilfen-Dienst ein, wenn LocalSend nach vorn kommt; ohne den Dienst bleibt der zufällige Name ([LOCALSEND.md](LOCALSEND.md)).
 - Solange jemand das Tablet benutzen könnte, verschwindet keine App. Kommt eine neue mitten in der Stunde, blendet erst das nächste Zurücksetzen andere Browser aus. Sperren, Kiosk und Prüfung wirken weiter sofort. Ein neues Tablet setzt sich deshalb einmal von selbst zurück, sobald die Apps der Schule da sind, spätestens nach einer halben Stunde. Hat es bis dahin jemand benutzt, geschieht es mit dem nächsten Zurücksetzen.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
 - Zusätzlich sucht jedes Tablet einmal am Tag von selbst nach Einstellungen und Apps: am Ladegerät, in einem WLAN ohne Volumentarif und nur, wenn niemand damit arbeitet. War es eine Woche lang nie lange genug am Ladegerät, sucht es auch im Akkubetrieb, bei mehr als 50 % Ladung.
 
 ### Verwaltung am Gerät
 
-„Geräte-Einrichtung“ öffnet sich mit dem Admin-Passwort. Dort stehen Raum, Nummer, Rolle, WLAN, Apps, Kiosk, Version, Update-Suche und „Aus der Verwaltung entfernen“.
+„Geräte-Einrichtung“ öffnet sich mit dem Admin-Passwort oder dem Hauptpasswort. Dort stehen Raum, Nummer, Rolle, WLAN, Apps, Kiosk, Version, Update-Suche und „Aus der Verwaltung entfernen“. Wie in Goldfish OS ist das Admin-Passwort für den Unterricht da, das Hauptpasswort für alles. Beide haben mindestens 12 Zeichen und sind verschieden.
+
+| Seite | Admin-Passwort | Nur Hauptpasswort |
+| --- | --- | --- |
+| Gerät | ansehen | Raum, Nummer, Rolle, `classroom.json` nachreichen, fehlende Rechte |
+| WLAN | | alles |
+| Apps | alles, auch Apps aus einer Datei und der Startbildschirm | |
+| Nur bestimmte Apps | alles | |
+| Benutzer | | alles |
+| Server | ansehen, Einstellungen jetzt holen | verbinden und trennen |
+| Schutz | ansehen | fehlende Rechte, USB-Debugging |
+| Gerätetest | alles | |
+| Verwaltung | zurücksetzen, neu starten | Androids Einstellungen, aus der Verwaltung entfernen |
+
+- Was hier fehlt, richtet sich nach dem Zweck: Aufstellen, Netz, Konten und Sicherheit verlangen das Hauptpasswort, im Zweifel auch alles andere.
+- Jede Aktion prüft das Recht selbst. Was das Hauptpasswort verlangt, bleibt sichtbar und nennt den Grund.
+- Kein Passwort ändert sich auf dem Tablet. Neue kommen vom Schulserver, jedes für sich, oder mit einer neuen Einrichtung.
+- Fehlversuche zählen für beide gemeinsam und führen zur selben Wartezeit.
+- Androids Einstellungen öffnen sich nur mit dem Hauptpasswort, auch auf dem Weg in die Geräte-Einrichtung.
 
 ### Weitere Benutzer
 
@@ -135,7 +154,7 @@ Wie in Goldfish OS gibt es neben dem gemeinsamen Konto „Schule“ weitere Kont
 - **Beim Start:** Gibt es nur „Schule“, ist es ohne Frage angemeldet. Gibt es mehrere Konten, fragt das Gerät nach dem Start und nach jedem Abmelden „Wer meldet sich an?“. `"login": "screen"` in `device.json` zeigt diese Seite auch ohne weitere Konten. „Schule“ braucht kein Passwort, bei den anderen fragt Androids eigene Seite. Vor Android 16 beendet Guppy dafür kurz seine Bedienungshilfe in „Schule“, sonst nimmt die Passwortseite von Android 11 keine Tasten an; nach einer Einrichtung ohne Kabel dauert der Wechsel deshalb rund 20 Sekunden, wenn der Schalter an ist. Bei „Nur bestimmte Apps“ kommt die Frage nicht.
 - **Im weiteren Konto:** derselbe Startbildschirm, aber keine Einschränkung für Schüler, kein Zurücksetzen, kein neuer Tag, kein Klassenraum, kein „Meine Dateien“ und keine „Geräte-Einrichtung“. Es gilt nur, was immer gilt: kein Werksreset, kein abgesicherter Modus, keine neuen Benutzer, Guppy bleibt. Regeln für Schüler, die Android nur für das ganze Gerät kennt, ruhen, solange das Konto vorn ist.
 - **Lehrkräfte:** sehen „Kein Bild: keine Sitzung“ und sperren nur „Schule“, wie in Goldfish OS.
-- **Von der Schule** bekommt es Startbildschirm, Lesezeichen, Farben und Hintergrund und die Apps der Liste, bei jedem Öffnen des Startbildschirms neu. Schlüssel, WLAN-Passwort, Admin-Passwort und Kopplung bleiben im gemeinsamen Konto.
+- **Von der Schule** bekommt es Startbildschirm, Lesezeichen, Farben und Hintergrund und die Apps der Liste, bei jedem Öffnen des Startbildschirms neu. Schlüssel, WLAN-Passwort, Admin-Passwort, Hauptpasswort und Kopplung bleiben im gemeinsamen Konto.
 
 ### Konfiguration
 
@@ -144,9 +163,9 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | Datei | Inhalt auf dem Tablet |
 | --- | --- |
 | `device.json` | Raum, Nummer, Rolle (`"role": "teacher"`) |
-| `admin.json` | Admin-Passwort, gespeichert nur als Hash |
+| `admin.json` | Admin-Passwort und Hauptpasswort, gespeichert nur als Hash |
 | `network.json` | WLAN |
-| `classroom.json` | Schulschlüssel, verschlüsselt mit dem Android Keystore |
+| `classroom.json` | Schulschlüssel. Ein Schülertablet behält davon nur den öffentlichen Teil, ein Lehrertablet auch den privaten, verschlüsselt mit dem Android Keystore |
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
@@ -178,7 +197,7 @@ Eine statische Seite richtet Tablets über USB ein. Sie läuft in Chrome und Edg
 1. Tablet zurücksetzen und den Assistenten ohne Google-Konto abschließen.
 2. USB-Debugging einschalten und das Tablet anstecken.
 3. Auf der Seite „Tablet verbinden“ wählen und am Tablet „Zulassen“ antippen.
-4. Admin-Passwort, Raum und Nummer eintragen, auf Wunsch das WLAN. Alles andere hat einen Standard und lässt sich auf derselben Seite ändern. Gespeicherte Dateien lassen sich laden.
+4. Admin-Passwort, Hauptpasswort, Raum und Nummer eintragen, auf Wunsch das WLAN. Alles andere hat einen Standard und lässt sich auf derselben Seite ändern. Gespeicherte Dateien lassen sich laden.
 5. „Einrichten“ klicken. Die Seite zeigt jeden Schritt mit Ergebnis.
 6. Nächstes Tablet anstecken. Die Nummer zählt hoch, die Einstellungen bleiben bis zum Schließen der Seite erhalten.
 
@@ -217,10 +236,10 @@ am broadcast -n APP/.setup.FinishReceiver
 
 ## APK und Veröffentlichung
 
-- **Bau:** GitHub Actions baut und testet jeden Push. Ein Release-Tag erzeugt die signierte APK.
+- **Bau:** GitHub Actions baut und testet jeden Push. Der dauerhafte Schlüssel signiert jede geänderte App von `main`, deren Tests bestanden sind (`testing`). Eine stabile Version startet der Maintainer von Hand; Tag und Release macht der Ablauf selbst.
 - **Signatur:** Ein dauerhafter Schlüssel liegt als GitHub Secret und als verschlüsselte Offline-Kopie beim Maintainer. Alle Updates tragen dieselbe Signatur.
-- **Bezug:** GitHub Release mit `SHA256SUMS`. Der Installer liefert dieselbe APK von seiner eigenen Adresse.
-- **Kanäle:** `stable` und `testing`, wie bei Goldfish OS. Eine stabile Version gibt nur der Maintainer frei.
+- **Bezug:** stabile Versionen als GitHub Release mit `SHA256SUMS`, Testversionen nur auf der Website. Der Installer liefert dieselbe APK von seiner eigenen Adresse.
+- **Kanäle:** `stable` und `testing`, wie bei Goldfish OS. Eine stabile Version gibt nur der Maintainer frei. Solange es keine gibt, bekommt jedes Tablet die Testversion.
 - **QR-Einrichtung:** Die Aktivitäten für `GET_PROVISIONING_MODE` und `ADMIN_POLICY_COMPLIANCE` sind von Anfang an enthalten. Der Antrag auf Googles Freigabeliste nutzt die erste signierte Version.
 
 ## Klassenraum in beide Richtungen
@@ -241,7 +260,7 @@ Maßgeblich ist der Code in `goldfish-os/classroom/`, vor allem `goldfish_classr
 | Finden | mDNS `_goldfish-classroom._tcp`, TXT `room`, `seat`, `boot` |
 | Verbindung | SSH auf Port 47100, Benutzer `goldfish-classroom`, nur Ed25519 |
 | Anmeldung | Schulschlüssel oder Zertifikat mit Principal `goldfish-classroom` |
-| Gerät ausweisen | Host-Zertifikat auf den Gerätenamen, signiert mit dem Schulschlüssel |
+| Gerät ausweisen | Host-Zertifikat auf den Gerätenamen, signiert mit dem Schulschlüssel: vom Schulserver, oder ohne ihn einmal vom Tablet selbst, das den privaten Schlüssel danach löscht. Ein neuer Name braucht ein neues ([Protokoll](SETUP-PROTOCOL.md#the-classrooms-certificate)) |
 | Steuerkanal | SSH ohne Befehl: eine JSON-Zeile, danach `size` Bytes Daten |
 | Große Ansicht | SSH-Befehl `view watch` oder `view control`, danach RFB 3.8 |
 | Lehrerbild | SSH-Befehl `view show`, danach RFB in Gegenrichtung |
@@ -285,7 +304,7 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 
 - **Übersicht:** Kacheln nach Platz, große Ansicht, „Alle Geräte“ mit denselben Schaltern und Bezeichnungen wie in Goldfish OS.
 - **Eigenen Bildschirm zeigen:** Die Lehrkraft bestätigt die Android-Abfrage. Das Bild wird einmal kodiert und geht an alle Geräte, höchstens 2 Mbit/s pro Gerät.
-- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet. „Klassenraum“ steht auf jedem Gerät mit Schulschlüssel und Schulserver unter „Alle Apps“; ohne Lehrerrechte öffnet er nur die Seite „Als Lehrkraft anmelden“, die zur Anmeldung führt und nichts vom Raum zeigt. Ein Admin-Passwort öffnet ihn nicht, von derselben Seite führt aber ein Weg zur „Geräte-Einrichtung“. Im Dock steht er nur für Lehrkräfte.
+- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel; kommt er verschlossen vom Schulserver, fragt „Klassenraum“ einmal nach dem Admin-Passwort. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet. „Klassenraum“ steht auf jedem Gerät mit Schulschlüssel und Schulserver unter „Alle Apps“; ohne Lehrerrechte öffnet er nur die Seite „Als Lehrkraft anmelden“, die zur Anmeldung führt und nichts vom Raum zeigt. Auf diesen Geräten öffnet ihn ein Admin-Passwort nicht, von derselben Seite führt aber ein Weg zur „Geräte-Einrichtung“. Im Dock steht er nur für Lehrkräfte.
 - **Schutz:** Das Lehrertablet verlangt eine Bildschirmsperre. Es gehört niemandem allein: Abmelden, Neustart und ein neuer Tag leeren es wie ein Schülertablet. Bildschirmsperre, Rolle, Schulschlüssel, Kopplung und Konfiguration bleiben, danach ist der Klassenraum sofort wieder bereit.
 
 ## Meine Dateien

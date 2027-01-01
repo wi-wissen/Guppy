@@ -11,6 +11,7 @@ import io.github.wi_wissen.goldfish.config.Wallpaper
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.PasswordHash
+import io.github.wi_wissen.goldfish.store.PasswordHashes
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -71,10 +72,10 @@ class SetupFinisher(
     private val showsName: () -> Boolean = { false },
     private val hash: (String) -> String = PasswordHash::create,
 ) {
-    /** [adminHash]: of a QR setup, which brings no password and no admin.json. */
+    /** [admin]: the hashes of a QR setup, which brings no passwords and no admin.json. */
     @Synchronized
-    fun finish(adminHash: String? = null): FinishOutcome = attempt {
-        check(rightProblems(rights()), staged.files(), staged.wallpaper(), adminHash)
+    fun finish(admin: AdminConfig.Hashes? = null): FinishOutcome = attempt {
+        check(rightProblems(rights()), staged.files(), staged.wallpaper(), admin)
     }
 
     private fun attempt(work: () -> FinishOutcome): FinishOutcome {
@@ -95,9 +96,9 @@ class SetupFinisher(
         }
     }
 
-    private fun check(missing: List<FinishProblem>, files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper?, adminHash: String?): FinishOutcome {
+    private fun check(missing: List<FinishProblem>, files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper?, admin: AdminConfig.Hashes?): FinishOutcome {
         val problems = missing.toMutableList()
-        val accepted = when (val result = GoldfishConfig.parsePackage(files, wallpaper, adminHash)) {
+        val accepted = when (val result = GoldfishConfig.parsePackage(files, wallpaper, admin)) {
             is ConfigResult.Ok -> result.value
             is ConfigResult.Invalid -> {
                 problems += result.problems.map {
@@ -107,12 +108,12 @@ class SetupFinisher(
                 null
             }
         }
-        // The hash of a file is never taken: over USB the password itself has to come.
-        val stored = adminHash ?: (accepted?.admin as? AdminConfig.PlainPassword)?.let { hash(it.password) }
-        if (accepted != null && stored == null) {
-            problems += SetupStore.hashProblem().let { FinishProblem("invalid_file", it.file, it.line, it.en, it.de) }
+        if (problems.isNotEmpty() || accepted == null) return FinishOutcome.Refused(problems)
+        // The check wants both of them, so no tablet is without its main password.
+        val stored = when (val given = accepted.admin) {
+            is AdminConfig.Hashes -> PasswordHashes(given.passwordHash, checkNotNull(given.mainHash))
+            is AdminConfig.Passwords -> PasswordHashes(hash(checkNotNull(given.password)), hash(checkNotNull(given.mainPassword)))
         }
-        if (problems.isNotEmpty() || accepted == null || stored == null) return FinishOutcome.Refused(problems)
 
         // A picture that desktop.json does not name is not used.
         val picture = staged.wallpaperFile.takeIf { wallpaper != null && accepted.desktop?.wallpaper != null }

@@ -24,7 +24,7 @@ const loadApps = async (page) => {
 };
 /** The basics are typed in, and the school has changed its list of apps. */
 const enterBasics = async (page, { room = "r204", number = "01" } = {}) => {
-  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["room", room], ["number", number], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
+  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["mainPassword", "ein-anderes-fuer-den-tresor"], ["mainPassword-again", "ein-anderes-fuer-den-tresor"], ["room", room], ["number", number], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
     await page.locator(`#${id}`).fill(text);
   }
 };

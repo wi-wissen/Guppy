@@ -27,19 +27,36 @@ public object GoldfishConfig {
 
     public fun parse(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel> = read(file, bytes).result
 
+    /** [parse], and what only a setup asks for: both passwords themselves, and the usable school key. */
+    public fun parseForSetup(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel> {
+        val parsed = read(file, bytes)
+        val problems = forSetup(parsed)
+        return if (problems.isEmpty()) parsed.result else Invalid(problems)
+    }
+
+    private fun forSetup(parsed: Parsed): List<Problem> {
+        val root = parsed.root as? Node.Obj ?: return emptyList()
+        return when (val model = parsed.result.getOrNull()) {
+            is AdminConfig.Hashes -> listOf(hashedPassword(root))
+            is AdminConfig.Passwords -> missingPassword(root, model)
+            is ClassroomConfig -> if ("school_public_key" in root.entries) listOf(storedKey(root)) else emptyList()
+            else -> emptyList()
+        }
+    }
+
     /**
      * Checks all files of a tablet together: each file, the required ones, the picture desktop.json names
-     * server.json for apps from the school server, and a plain admin password. [adminHash]: that of a QR setup, which
-     * has no admin.json.
+     * server.json for apps from the school server, both passwords and the usable school key. [admin]: the hashes of a
+     * QR setup, which has no admin.json.
      */
-    public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null, adminHash: String? = null): ConfigResult<ConfigPackage> {
+    public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null, admin: AdminConfig.Hashes? = null): ConfigResult<ConfigPackage> {
         val problems = ArrayList<Problem>()
         val models = HashMap<ConfigFile, ConfigModel>()
         for (file in ConfigFile.entries) {
             val bytes = files[file]
             if (bytes == null) {
-                if (file == ConfigFile.ADMIN && adminHash != null) {
-                    models[file] = AdminConfig.Hashes(adminHash, null)
+                if (file == ConfigFile.ADMIN && admin != null) {
+                    models[file] = admin
                 } else if (file.required) {
                     problems += Problem(
                         file.fileName, 0, ProblemCode.MISSING_FILE, "the file is missing.", "die Datei fehlt.",
@@ -55,7 +72,7 @@ public object GoldfishConfig {
             if (model is DesktopConfig && model.wallpaper != null) {
                 problems += checkNamedWallpaper(root.entries.getValue("wallpaper").line, model.wallpaper, wallpaper)
             }
-            if (model is AdminConfig.Hashes) problems += hashedPassword(root)
+            problems += forSetup(parsed)
             if (model is AndroidConfig && ConfigFile.SERVER !in files) problems += checkServerSources(root)
             // With a problem in desktop.json nobody knows its bookmarks, and a school server may bring them later.
             val bookmarksKnown = ConfigFile.DESKTOP in models || ConfigFile.DESKTOP !in files && ConfigFile.SERVER !in files
@@ -153,8 +170,21 @@ public object GoldfishConfig {
     /** The installer always writes the password itself; a hash comes only from a school server, see [CryptHash]. */
     private fun hashedPassword(root: Node.Obj) = Problem(
         ConfigFile.ADMIN.fileName, root.entries.getValue("password_hash").line, ProblemCode.NOT_ALLOWED,
-        "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
-        "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash.",
+        "a tablet needs the passwords themselves, not their hashes. It stores only its own hashes of them.",
+        "ein Tablet braucht die Passwörter selbst, nicht ihre Hashes. Es speichert davon nur eigene Hashes.",
+    )
+
+    /** A tablet without one of the two would have a page nobody can open. */
+    private fun missingPassword(root: Node.Obj, model: AdminConfig.Passwords): List<Problem> =
+        listOf("password" to model.password, "root_password" to model.mainPassword).filter { it.second == null }.map { (key, _) ->
+            Problem(ConfigFile.ADMIN.fileName, root.line, ProblemCode.MISSING_KEY, "\"$key\" is missing.", "\"$key\" fehlt.")
+        }
+
+    /** What a school server hands out. Without the private key a new tablet could not make its certificate. */
+    private fun storedKey(root: Node.Obj) = Problem(
+        ConfigFile.CLASSROOM.fileName, root.entries.getValue("school_public_key").line, ProblemCode.NOT_ALLOWED,
+        "a setup needs \"private_key\" alone. This form comes from the school server only.",
+        "eine Einrichtung braucht nur \"private_key\". Diese Form kommt nur vom Schulserver.",
     )
 
     /** The tablet leaves out a website that is no page of the school. Without any other entry the kiosk would be empty. */

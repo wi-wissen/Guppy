@@ -168,7 +168,7 @@ for name in re.findall(r'"(Brave\w+\.apk)"', source):
         check(f"{name} is there", False, error)
 
 say("Setup with the standard list, and Honeydew as a school asks for it")
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
 check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
 before = state().get("reset_time")
@@ -226,6 +226,7 @@ if check("LibreTube opens", opens(TUBE, "LibreTube", in_list), said()):
 shell("input keyevent HOME; am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://www.youtube.com/watch?v=jNQXAC9IVRw'")
 # Since Android 12 an app gets the links of its own website, so Google's stands before the browser where the tablet has it.
 check("a link to YouTube opens in Brave or Google's app, without a question", until(lambda: on_top(BRAVE) or on_top("com.google.android.youtube"), 30), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
+shell("am force-stop com.google.android.youtube")  # seconds later it can hand the link on to Brave, which then lies over the start screen
 
 say("Music")
 # From "Downloads" Fossify's player opens no song, see line K in docs/DEVICE-TEST.md.

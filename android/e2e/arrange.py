@@ -11,7 +11,7 @@ import json
 import os
 import time
 
-from tablet import APP, adb, applied, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, applied, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, sign_in_admin, state, tap, until
 
 PHONE = bool(os.environ.get("GUPPY_PHONE"))
 CANDIDATES = ("com.google.android.deskclock", "com.android.chrome", "com.google.android.contacts", "com.android.camera2",
@@ -63,8 +63,7 @@ def arranging():
     shell(f"am start -n {APP}/.AdminActivity")
     if not until(lambda: on_top("AdminActivity"), 20):
         give_up("the device setup opens", shell("dumpsys activity activities | grep ResumedActivity"))
-    time.sleep(2)
-    shell("input text e2e-password; input keyevent ENTER")
+    sign_in_admin()
     sees("Apps", seconds=30)
     tap("Apps")
     tap("Arrange the start screen")
@@ -77,7 +76,7 @@ def in_front(name):
 
 
 print("== Setup", flush=True)
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}}, os.environ["GUPPY_APK"])
 check("the first reset is done", until(reset_done, 120), state())
 if PHONE:
     shell("wm size 1080x1920; wm density 480")

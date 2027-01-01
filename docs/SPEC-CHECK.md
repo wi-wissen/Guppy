@@ -15,8 +15,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
 
-1. ✗ **Signierte Version.** Der dauerhafte Schlüssel, `android/signer.sha256` und jede Veröffentlichung fehlen. Ohne sie gibt es
-   keine Abnahme von Etappe 0, keine Updates der App, keinen QR-Code und keinen Antrag bei Google. Nur der Maintainer kann das.
+1. ✗ **Signierte Version.** Der dauerhafte Schlüssel existiert, `android/signer.sha256` ist da, die Abläufe sind gebaut ([RELEASING.md](RELEASING.md)). Mit
+   dem Schlüssel gelaufen ist noch nichts. Ohne die erste signierte Version gibt es keine Abnahme von Etappe 0, keine Updates der App und
+   keinen Antrag bei Google. Den Schlüssel hinterlegt nur der Maintainer.
 2. ○ **Lehrertablet auf Android.** `teacher.py` bedient die Klassenraum-Seite im Emulator mit einem Gerät von Goldfish OS: finden,
    sperren, ansehen, steuern, Bildschirm zeigen.
    Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
@@ -39,6 +40,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Vergisst alles bei jedem Start | ✓ | `run.sh` „Restart“, `ResetTest` |
 | Läuft ohne Server | ✓ | `run.sh`, ganz ohne Server; `school.py` „keeps its settings“ bei ausgeschaltetem Server |
 | Eine App, zwei Rollen | ✓ | `SetupTest`, `PolicyTest`; `run.sh` als Schüler, `teacher.py` als Lehrer |
+| Schülertablet ohne privaten Schulschlüssel, Zertifikat vom Schulserver oder selbst unterschrieben | ✓ | `school.py` „The classroom“, `PupilTest`, `SchoolServerTest`, `SchoolKeyTest` gegen OpenSSH |
 | Dasselbe Protokoll, derselbe Schulschlüssel | ✓ | `LinkInteropTest`, `RfbInteropTest` gegen den Python-Code von Goldfish OS |
 | „Fernansicht aktiv“, „Fernsteuerung aktiv“ | ✓ | `classroom.py` (Hinweis liegt über allem), `PupilTest`; am Monitor ✗ |
 | Eingaben vollständig prüfen | ✓ | `UntrustedBytesTest`, `shared/config-fixtures`, `scripts/crosscheck-config.py` |
@@ -65,10 +67,10 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
 | Standardliste, `add`, `remove`, `apps`; Rechte, doppelte Apps ausgeblendet, nicht von selbst im Kiosk | ○ | `StandardAppsTest`, `UpdaterTest`, `exam.py` mit nachgestellten Apps; Apps von Samsung und Xiaomi bleiben sichtbar bis zum echten Tablet |
 | Apps vom Schulserver | ○ | `school_apps.py`, `SchoolAppsTest`, `UpdaterTest`; siehe oben, Nr. 5 |
-| „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
+| „Geräte-Einrichtung“ mit zwei Passwörtern und allen genannten Seiten | ✓ | `AdminRightsTest` ruft jede Aktion mit jedem Passwort direkt auf, `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
 | Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |
 | Alle acht Konfigurationsdateien | ✓ | `shared/config-fixtures`, von App, Webseite und Goldfish OS gleich beurteilt |
-| Admin-Passwort nur als Hash, Schulschlüssel verschlüsselt | ✓ | `StoreTest`; nach einer abgebrochenen QR-Einrichtung bleiben beide verschlüsselt liegen, an Strang A gemeldet |
+| Beide Passwörter nur als Hash, Schulschlüssel verschlüsselt | ✓ | `StoreTest`, `SetupTest`; nach einer abgebrochenen QR-Einrichtung bleiben beide verschlüsselt liegen, an Strang A gemeldet |
 
 ### Was außerhalb der Apps liegen bleibt
 
@@ -109,7 +111,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Jeder Push wird gebaut und getestet | ✓ | `ci.yml` |
-| Tag erzeugt signierte APK mit `SHA256SUMS`, Kanäle, Freigabe durch den Maintainer | ○ | `release.yml` ist nie gelaufen; Teile davon in `scripts/tests` |
+| Signierte APK für `testing` und `stable`, Kanäle, Freigabe durch den Maintainer | ○ | Mit dem dauerhaften Schlüssel nie gelaufen; die Teile in `scripts/tests` |
 | Update behält alles | ✓ | `run.sh` „Update without data loss“, mit Testsignatur |
 | QR-Aktivitäten enthalten | ✓ | `qr.sh` |
 | Antrag auf Googles Freigabeliste | ✗ | Entwurf in [PLAY-PROTECT.md](PLAY-PROTECT.md); braucht die erste signierte Version |
@@ -127,7 +129,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Große Ansicht: volle Auflösung, 5 Bilder pro Sekunde, 1 Mbit/s | ✓ | `classroom.py`, `UntrustedBytesTest` |
 | Tippen und Text, `Esc` | ✓ | `classroom.py` |
 | Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest`. Einträge einer Liste werden angeklickt statt berührt, weil Androids Dateidialog nur einen echten Finger annimmt; `tap.py` |
-| „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
+| „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen der Passwörter; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
 | Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`; `two_networks.py`: keine App umgeht die Sperre, indem sie sich an ein Netz bindet. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
 | Webfilter in Chrome, kein Inkognito | ✓ | `blocks.py`: Sperrliste und Erlaubnisliste wirken nach wenigen Sekunden; andere Browser pausieren so lange, weil sie die Liste nicht kennen. Inkognito ○, nur `BlocksTest` |

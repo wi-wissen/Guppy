@@ -41,7 +41,7 @@ if not check("the tablet is in this computer's network", until(own_address, 30),
 check("nobody is there before the setup", "e2e-01" not in found(), found())
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "classroom.json": {"private_key": private},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())

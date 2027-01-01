@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "daily_restart": "school",
+  "keep_files": {
+    "keep": "school",
+    "days": 366
+  },
+  "account_name": " a:b"
+}

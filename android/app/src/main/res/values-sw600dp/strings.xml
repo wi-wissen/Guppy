@@ -6,7 +6,7 @@
     <string name="accessibility_description">Guppy uses this service for the remote control by the teacher and for pictures of the screen in the classroom overview. The tablet always shows when someone is watching.</string>
     <string name="cover_title">Preparing the tablet</string>
     <string name="need_title">This tablet is not set up yet</string>
-    <string name="broken_text">Open Device setup, remove the tablet from management and set it up again.</string>
+    <string name="broken_text">Open Device setup with the main password, remove the tablet from management and set it up again.</string>
     <string name="stuck_title">The tablet could not be prepared</string>
     <string name="stuck_text">Traces of the last use may still be on it, so it stays closed. A restart tries again. If this page comes back, please tell the person who looks after the tablets.</string>
     <string name="start_teacher">Teacher tablet</string>
@@ -49,4 +49,7 @@
     <string name="hand_no_space">There is not enough space on the tablet.</string>
     <string name="hand_older">A newer version is on the tablet already.</string>
     <string name="station_title">Connect this tablet to the computer</string>
+    <string name="classroom_waiting">Waits for the school server. Until then teachers do not see this tablet.</string>
+    <string name="classroom_needs_key">Teachers do not see this tablet: its certificate for the classroom is missing. It needs classroom.json of the setup once more, for example from a USB stick.</string>
+    <string name="unlock_key_text">The key of the school came locked from the school server. Enter the admin password once, and this tablet opens the classroom from then on.</string>
 </resources>

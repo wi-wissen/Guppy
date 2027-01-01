@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.classroom
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -33,6 +34,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -44,6 +46,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.capture.monitors
 import io.github.wi_wissen.goldfish.isDark
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.CoverScreen
@@ -143,10 +146,17 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
      * Only monitors with a picture of their own. The others repeat the tablet and its notes, and a window there would
      * end that. Without the service nobody knows which they are; the lock page comes there as a page of its own then
      * ([AppGraph.showHome]), and no teacher sees the picture of a monitor.
+     *
+     * A cover stays as long as it is wanted: when a reset ends the app below it, Android tells at once that nothing is open
+     * there, but can leave the last picture of that app on the monitor for some seconds.
      */
     private suspend fun followMonitors(wanted: Wanted) {
         if (service == null) return
-        val used = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
+        val open = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
+        val covered = if (!wanted.cover) emptyMap() else {
+            context.getSystemService(DisplayManager::class.java).monitors().associateBy { it.displayId }.filterKeys { it in monitors }
+        }
+        val used = covered + open
         monitors.keys.filter { it !in used }.forEach { monitors.remove(it)?.close() }
         used.forEach { (id, display) ->
             val screen = monitors.getOrPut(id) { Screen(service.createDisplayContext(display), isMonitor = true) }
@@ -168,8 +178,8 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     /** Can whoever sits in front of the tablet read in this picture of it that somebody watches? */
     fun showsNoteIn(frame: Frame): Boolean = if (service != null) !refused else drawn.value?.isIn(frame) == true
 
-    /** Something else of Guppy lies above the apps now, and the note must not be below it. */
-    fun noteToFront() = tablet.noteToFront()
+    /** Something else of Guppy lies above the apps now, and the note must not be below it. [then]: it is there, if there is one. */
+    fun noteToFront(then: () -> Unit = {}) = tablet.noteToFront(then)
 
     fun close() {
         scope.cancel()
@@ -207,7 +217,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
             listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
         }
 
-        fun noteToFront() = pill.toFront(::pillPlace)
+        fun noteToFront(then: () -> Unit) = pill.toFront(::pillPlace, then)
 
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)
 
@@ -240,11 +250,15 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         private inner class Window(private val name: String, private val content: @Composable () -> Unit) {
             private var view: ComposeView? = null
             private var owner: Owner? = null
+
+            /** Stays until its successor is drawn, so that the note is never missing. */
+            private var former: (() -> Unit)? = null
             val isThere get() = view != null
 
             fun show(visible: Boolean, place: () -> LayoutParams) {
                 if (visible == (view != null)) return
                 if (!visible) {
+                    former?.invoke()
                     val old = view
                     view = null
                     owner?.end()
@@ -266,11 +280,36 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
                 this.view = view
             }
 
-            fun toFront(place: () -> LayoutParams) {
-                if (view == null) return
+            fun toFront(place: () -> LayoutParams, then: () -> Unit) {
+                val old = view ?: return then()
                 try {
-                    show(false, place)
-                    show(true, place)
+                    if (service == null) { // the picture is compared with the one note there is
+                        show(false, place)
+                        show(true, place)
+                        return then()
+                    }
+                    former?.invoke()
+                    val oldOwner = owner
+                    view = null
+                    try {
+                        show(true, place)
+                    } catch (e: RuntimeException) {
+                        view = old // it is still there, only not in front
+                        throw e
+                    }
+                    former = {
+                        former = null
+                        oldOwner?.end()
+                        manager.removeView(old)
+                    }
+                    view?.let { new ->
+                        new.doOnPreDraw {
+                            new.post {
+                                if (view === new) former?.invoke()
+                                then()
+                            }
+                        }
+                    }
                 } catch (e: RuntimeException) {
                     refused = true // no picture until it is there again
                     Log.w("Guppy", "the note is not in front: ${e.javaClass.simpleName}")

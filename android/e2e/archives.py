@@ -15,7 +15,7 @@ import tempfile
 import time
 import zipfile
 
-from tablet import APP, adb, build_app, check, end, find, hook, newest, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, build_app, check, end, find, hook, newest, on_top, reset_done, said, sees, set_up, shell, shot, sign_in_admin, state, tap, until
 
 NAME = "org.example.parts"
 folder = tempfile.mkdtemp()
@@ -83,7 +83,7 @@ with open(os.path.join(folder, "Main.java"), "w", encoding="utf-8") as source:
     source.write(SOURCE)
 base = build_app(folder, NAME, f'<application android:label="Parts">{LAUNCHER}</application>', folder)
 parts = [part("config.x86_64", "x86_64"), part("config.arm64_v8a", "arm64-v8a"), part("config.de"), part("config.fr"), part("config.xhdpi")]
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}}, os.environ["GUPPY_APK"])
 check("the first reset is done", until(reset_done, 180), state())
 archive("parts.xapk", base, *parts)
 archive("foreign.apks", base, part("config.riscv64", "riscv64"))  # the emulator translates ARM code
@@ -92,8 +92,7 @@ archive("large.xapk", base, extra=(f"Android/obb/{NAME}/main.1.{NAME}.obb", byte
 print("\n== An admin installs it", flush=True)
 shell(f"am start -n {APP}/.AdminActivity")
 until(lambda: on_top("AdminActivity"), 20)
-time.sleep(2)
-shell("input text e2e-password; input keyevent ENTER")
+sign_in_admin()
 sees("Apps", seconds=30)
 tap("Apps")
 choose("foreign.apks")

@@ -14,15 +14,16 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * The settings of a QR setup (docs/SETUP-PROTOCOL.md, "QR setup"). What is missing of [room] and [number] the tablet
- * asks for. [passwordHash] is that of the admin password, which itself is in no code. [files] are as they came: check
- * them with [GoldfishConfig.parsePackage], together with the hash and the `device.json` of [deviceFile].
+ * asks for. [admin] holds the hashes of the admin password and the main password, which themselves are in no code.
+ * [files] are as they came: check them with [GoldfishConfig.parsePackage], together with the hashes and the
+ * `device.json` of [deviceFile].
  */
 public class QrSetup private constructor(
     public val room: String?,
     /** Never without a room. */
     public val number: String?,
     public val role: DeviceRole,
-    public val passwordHash: String,
+    public val admin: AdminConfig.Hashes,
     public val files: Map<ConfigFile, ByteArray>,
 ) {
     /** `device.json` of this tablet, with both as typed; the check of the package tells whether they are valid. */
@@ -128,13 +129,13 @@ public class QrSetup private constructor(
             val number = text("number")
             if ("room" in root.entries && room == null || "number" in root.entries && number == null || room == null && number != null) return null
             val role = text("role")
-            val hash = text("admin")?.takeIf(HASH::matches) ?: return null
+            val (admin, main) = listOf("admin", "main").map { key -> text(key)?.takeIf(HASH::matches) ?: return null }
             val files = (root.entries["files"] as? Node.Obj)?.entries ?: return null
             val setup = QrSetup(
                 room,
                 number,
                 DeviceRole.entries.firstOrNull { it.name.lowercase() == role } ?: return null,
-                hash,
+                AdminConfig.Hashes(admin, main),
                 files.entries.associate { (name, text) ->
                     val file = ConfigFile.of(name)?.takeIf { it != ConfigFile.DEVICE && it != ConfigFile.ADMIN } ?: return null
                     file to ((text as? Node.Str)?.value ?: return null).toByteArray()

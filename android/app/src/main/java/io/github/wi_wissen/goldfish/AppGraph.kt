@@ -69,6 +69,7 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
 import io.github.wi_wissen.goldfish.classroom.Overlays
 import io.github.wi_wissen.goldfish.classroom.PupilController
+import io.github.wi_wissen.goldfish.classroom.TabletCertificate
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -82,6 +83,7 @@ import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
+import io.github.wi_wissen.goldfish.localsend.LocalSendNamer
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.look.ReadingAids
 import io.github.wi_wissen.goldfish.network.SchoolSockets
@@ -325,7 +327,7 @@ class AppGraph(
     val rights = Rights(
         role = { config.settings()?.device?.role },
         isScreenLockSet = { control.isScreenLockSet },
-        schoolKey = { (config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey },
+        school = { config.model(ConfigFile.CLASSROOM) as? ClassroomConfig },
         signedIn = { school -> server.teacherPass.value?.permission(school) },
     )
 
@@ -342,7 +344,7 @@ class AppGraph(
         settingsGuard.close()
     }
 
-    /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
+    /** Only with the main password. Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
     @Synchronized
     fun openSettingsForAdmin() {
         if (settingsGuard.isClosed) kept.restore() // not what a pupil has left
@@ -380,9 +382,17 @@ class AppGraph(
     /** Whether this session has read that LocalSend must stay open. */
     val localSendTold = AtomicBoolean(false)
 
+    /** Under which name others see this tablet in LocalSend. */
+    val localSend = LocalSendNamer(
+        object : LocalSendNamer.Memory {
+            override var given by state::localSendName
+        },
+    ) { config.settings()?.device?.name?.let { LocalSendNamer.nameOf(it, files.session.value?.user ?: server.teacherPass.value?.user) } }
+
     /** Nothing an app has told one person stays for the next. */
     fun forgetNotices() {
         localSendTold.set(false)
+        localSend.forget()
         NoticeListener.instance.value?.removeAll()
         notices.clear()
     }
@@ -529,6 +539,7 @@ class AppGraph(
         )
     }
     private val ownPages = OwnPages()
+    val isOwnPageInFront: Boolean get() = ownPages.isOneNow
 
     /** Another app is in front, and somebody can see it. A window of a website counts as one. */
     internal suspend fun isAppInUse(): Boolean = power.isInteractive && !ownPages.isOneInFront() &&
@@ -579,6 +590,7 @@ class AppGraph(
     }
 
     val capture = ScreenCapture(context) { rights().projectMedia }
+    val certificate = TabletCertificate(config)
     val pupil = PupilController(context, this)
     val overlays = Overlays(context, this)
 
@@ -1216,7 +1228,7 @@ class AppGraph(
 
     enum class Repair { NONE, ASKED, OPEN }
 
-    /** An admin has signed in on a tablet that stays closed because its reset does not work. */
+    /** Somebody with the main password has signed in on a tablet that stays closed because its reset does not work. */
     val repair = MutableStateFlow(Repair.NONE)
 
     /**

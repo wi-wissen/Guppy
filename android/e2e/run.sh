@@ -99,7 +99,15 @@ finish_logs() {
 trap finish_logs EXIT
 # A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
 # compared as well; Android knows why it ended.
-pid() { sh_ pidof $APP; }
+# After every start the app locks USB debugging for a moment, and then adb answers with an error instead of a number.
+pid() {
+    local answer end=$((SECONDS + 30))
+    while answer=$(sh_ pidof $APP); [[ ! $answer =~ ^[0-9\ ]*$ ]]; do
+        [ $SECONDS -lt $end ] || break
+        sleep 1
+    done
+    echo "$answer"
+}
 alive_since() { living=$(pid); }
 no_crash() {
     hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
@@ -154,10 +162,10 @@ done
 say "Configuration"
 send() { timeout 60 adb shell "content write --uri content://$APP.setup/$1"; }
 echo '{"version": 1, "room": "e2e room"}' | send device.json
-echo '{"version": 1, "password": "e2e-password"}' | send admin.json
+echo '{"version": 1, "password": "e2e-password", "root_password": "e2e-main-password"}' | send admin.json
 answer=$(status)
 has "a wrong file is reported" "$answer" '"device.json":\{"ok":false'
-hasnot "without its content" "$answer" 'e2e room"|e2e-password'
+hasnot "without its content" "$answer" 'e2e room"|e2e-password|e2e-main-password'
 has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
@@ -522,6 +530,8 @@ for _ in 1 2 3; do
 done
 
 say "Lock while a page of this app is open"
+# The app of the part before has just been left. Until Android has noticed, it would be the one that comes back (see above).
+until_ 20 on_top HomeActivity; sleep 3
 # Where lock task mode began decides who can end it, so several times.
 for _ in 1 2 3; do
     sh_ am start -n $APP/.FilesActivity >/dev/null

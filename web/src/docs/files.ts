@@ -16,8 +16,11 @@ export const EXAMPLES: Partial<Record<ConfigFileName, Example>> = {
     mistakes: ['{\n  "version": 1,\n  "room": "R 204",\n  "number": "07"\n}'],
   },
   "admin.json": {
-    smallest: '{\n  "version": 1,\n  "password": "a long password"\n}',
-    mistakes: ['{\n  "version": 1,\n  "password": "change-me"\n}'],
+    smallest: '{\n  "version": 1,\n  "password": "a long password",\n  "root_password": "another one, for the safe"\n}',
+    mistakes: [
+      '{\n  "version": 1,\n  "password": "too short",\n  "root_password": "another one, for the safe"\n}',
+      '{\n  "version": 1,\n  "password": "a long password",\n  "root_password": "a long password"\n}',
+    ],
   },
   "network.json": {
     smallest: '{\n  "version": 1,\n  "wifi": { "ssid": "School", "password": "the Wi-Fi password" }\n}',

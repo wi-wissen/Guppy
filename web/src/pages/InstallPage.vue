@@ -16,14 +16,14 @@ import TickBox from "../components/setup/TickBox.vue";
 import TopicList from "../components/setup/TopicList.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
-import type { ConfigFileName } from "../config/checks";
+import { ADMIN_PASSWORD_MIN, type ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
   isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName, wifiOf,
 } from "../config/package";
 import { newSchoolKey } from "../config/school-key";
-import { dataOf, readPassword, readWifi, type Topic, TOPIC_FILES, type Wifi, writePassword, writeSchoolKey, writeWifi } from "../config/topics";
+import { dataOf, readPasswords, readWifi, type Topic, TOPIC_FILES, type Wifi, writePasswords, writeSchoolKey, writeWifi } from "../config/topics";
 import { writeZip } from "../config/zip";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
@@ -42,8 +42,11 @@ function wayOf(address: string): Way | null {
   return WAYS.find((it) => query.has(it)) ?? (query.has("demo") || query.has("apk") ? "cable" : null);
 }
 
-const MISSING = ["key", "password", "device", "files", "app", "saved", "tablet"] as const;
+const MISSING = ["key", "password", "mainPassword", "device", "files", "app", "saved", "tablet"] as const;
 type Missing = (typeof MISSING)[number];
+
+/** The page asks for a password that is missing, so that is no mistake in a file. */
+const isForgottenPassword = (it: Problem): boolean => it.file === "admin.json" && (it.code === "missing_file" || it.code === "missing_key");
 
 const allWaiting = (): StepRows =>
   Object.fromEntries(STEPS.map((step) => [step, { state: "waiting", progress: null }])) as StepRows;
@@ -77,6 +80,7 @@ export default defineComponent({
     notes: [] as string[],
     identity: { room: "", number: "", role: "pupil" } as DeviceIdentity,
     password: { first: "", again: "" } as Password,
+    mainPassword: { first: "", again: "" } as Password,
     wifi: { ssid: "", password: "", hidden: false } as Wifi,
     /** Whose key was made here and is saved nowhere yet. No tablet gets one before that: all devices need the same. */
     fresh: [] as Topic[],
@@ -142,7 +146,7 @@ export default defineComponent({
     },
     rows(): LoadedRow[] {
       const rows: LoadedRow[] = Object.entries(this.loaded).filter(([, file]) => !file.made).map(([key, file]) => ({
-        key, name: file.name, target: key as ConfigFileName, problems: this.problems.filter((it) => it.file === key),
+        key, name: file.name, target: key as ConfigFileName, problems: this.problems.filter((it) => it.file === key && !isForgottenPassword(it)),
       }));
       if (this.picture && !this.picture.made) rows.push({ key: "picture", name: this.picture.name, target: null, problems: [] });
       return rows;
@@ -193,10 +197,12 @@ export default defineComponent({
       const { room, number } = this.identity;
       const qr = this.way === "qr";
       const named = isNamePart(room) && isNamePart(number) && isDeviceNameShort(this.identity);
+      const passwords = readPasswords(this.loaded["admin.json"]?.bytes ?? null);
       const present: Record<Missing, boolean> = {
         key: !this.asksForKey,
-        password: this.loaded["admin.json"] !== undefined,
-        files: this.problems.every((it) => it.file === "admin.json" && it.code === "missing_file"),
+        password: passwords.admin !== "",
+        mainPassword: passwords.main !== "",
+        files: this.problems.every(isForgottenPassword),
         // What a QR code does not say the tablet asks for.
         device: named || (qr && !number.trim() && (!room.trim() || isNamePart(room))),
         app: qr ? this.channels.length > 0 && this.signer !== "" : this.demo || this.ownApk !== null || this.channels.length > 0,
@@ -211,9 +217,6 @@ export default defineComponent({
     canSave(): boolean {
       return Object.keys(this.loaded).some((name) => name !== "device.json");
     },
-    passwordProblem(): string {
-      return this.loaded["admin.json"] ? this.problemText("admin.json") : "";
-    },
     root(): URL {
       return new URL(this.$lang === "de" ? "../../" : "../", location.href);
     },
@@ -224,7 +227,7 @@ export default defineComponent({
     },
     /** Everything is entered: now the settings have to be saved, once. */
     mustSave(): boolean {
-      return this.missing.includes("saved") && !this.missing.some((it) => ["key", "password", "device", "files"].includes(it));
+      return this.missing.includes("saved") && !this.missing.some((it) => ["key", "password", "mainPassword", "device", "files"].includes(it));
     },
     /** The files and the name must not change under a setup that has begun. */
     locked(): boolean {
@@ -313,7 +316,11 @@ export default defineComponent({
       else if (sorted.config.has("admin.json") && this.fresh.includes("classroom") && !this.demo) this.asksForKey = true;
       for (const [name, file] of sorted.config) {
         this.loaded = { ...this.loaded, [name]: markRaw({ ...file, made: false }) };
-        if (name === "admin.json") this.password = { first: readPassword(file.bytes), again: readPassword(file.bytes) };
+        if (name === "admin.json") {
+          const { admin, main } = readPasswords(file.bytes);
+          this.password = { first: admin, again: admin };
+          this.mainPassword = { first: main, again: main };
+        }
         if (name === "network.json") this.wifi = readWifi(file.bytes);
         if (name === "device.json") this.identity = { ...this.identity, ...identityFrom(file.bytes) };
       }
@@ -322,7 +329,7 @@ export default defineComponent({
       this.forgetRun();
     },
     removeFile(key: string): void {
-      if (key === "admin.json") this.password = { first: "", again: "" };
+      if (key === "admin.json") this.password = this.mainPassword = { first: "", again: "" };
       if (key === "network.json") this.wifi = { ssid: "", password: "", hidden: false };
       if (key === "picture") this.picture = null;
       else {
@@ -346,7 +353,7 @@ export default defineComponent({
       this.fresh.push("classroom");
     },
     problemText(name: ConfigFileName): string {
-      return this.problems.filter((it) => it.file === name).map((it) => this.$lang === "de" ? it.de : it.en).join(" ");
+      return this.problems.filter((it) => it.file === name && !isForgottenPassword(it)).map((it) => this.$lang === "de" ? it.de : it.en).join(" ");
     },
     /** What a form has made of a file. Null: back to the standard. */
     changeFile(name: ConfigFileName, bytes: Uint8Array | null): void {
@@ -358,9 +365,17 @@ export default defineComponent({
         ? { ...rest, [name]: markRaw({ name: before?.name ?? name, bytes, made: before ? before.made : true }) } : rest;
       this.forgetRun();
     },
-    typePassword(password: Password): void {
-      this.password = password;
-      this.changeFile("admin.json", password.first === password.again ? writePassword(password.first) : null);
+    /** In the words of the form; those of the file name its keys. */
+    passwordProblem(which: "password" | "mainPassword"): string {
+      const { first } = this[which];
+      if (!first) return "";
+      if (!first.trim() || [...first].length < ADMIN_PASSWORD_MIN) return this.$t.basics.passwordShort(ADMIN_PASSWORD_MIN);
+      return which === "mainPassword" && first === this.password.first ? this.$t.basics.passwordSame : "";
+    },
+    typePassword(which: "password" | "mainPassword", typed: Password): void {
+      this[which] = typed;
+      const [admin, main] = [this.password, this.mainPassword].map(({ first, again }) => (first === again ? first : ""));
+      this.changeFile("admin.json", writePasswords({ admin: admin!, main: main! }));
     },
     typeWifi(wifi: Wifi): void {
       this.wifi = wifi;
@@ -684,9 +699,10 @@ export default defineComponent({
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section class="card grid grid-cols-1 gap-6 print:hidden" aria-labelledby="basics-title">
           <h2 id="basics-title" class="text-xl">{{ $t.basics.title }}</h2>
-          <BasicsForm part="password" :password="password" :wifi="wifi" :problem="passwordProblem" :disabled="locked" @update:password="typePassword" />
+          <BasicsForm part="password" :password="password" :problem="passwordProblem('password')" :disabled="locked" @update:password="typePassword('password', $event)" />
+          <BasicsForm part="mainPassword" :password="mainPassword" :problem="passwordProblem('mainPassword')" :disabled="locked" @update:password="typePassword('mainPassword', $event)" />
           <DeviceCard :model-value="identity" :used="nameUsed" :disabled="locked && !station" @update:model-value="changeIdentity" />
-          <BasicsForm part="wifi" :password="password" :wifi="wifi" :problem="problemText('network.json')" :disabled="locked" @update:wifi="typeWifi" />
+          <BasicsForm part="wifi" :wifi="wifi" :problem="problemText('network.json')" :disabled="locked" @update:wifi="typeWifi" />
         </section>
 
         <section class="card lg:sticky lg:top-4 print:static print:p-0" aria-labelledby="setup-title">
@@ -707,8 +723,8 @@ export default defineComponent({
                 <option v-for="it in channels" :key="it" :value="it" class="bg-surface-low">{{ releases[it]!.version }} ({{ $t.install.channels[it] }})</option>
               </select>
             </label>
-            <p v-else-if="channels.length" class="flex items-start gap-2" data-testid="preview"><AppIcon name="science" class="text-primary" />{{ $t.install.onlyChannel[channel] }}</p>
-            <p v-else-if="!releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
+            <p v-if="channels.length && channel !== 'stable'" class="flex items-start gap-2 not-first:mt-3" data-testid="channel"><AppIcon name="science" class="text-primary" />{{ $t.install.aboutChannel[channel] }}</p>
+            <p v-else-if="!channels.length && !releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
             <p v-if="releaseFailed" class="mt-2 flex flex-wrap items-center gap-3 text-error" role="alert">
               {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
             </p>

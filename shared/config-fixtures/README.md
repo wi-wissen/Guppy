@@ -4,7 +4,7 @@ Valid and invalid configuration files. The Kotlin library (`android/config`) and
 the web installer (`web/`) are tested against them, and `scripts/crosscheck-config.py` compares the shared
 files with the original, `goldfish_config.py` of Goldfish OS.
 
-**Everything here is fake.** Passwords are `example-…`. The private keys (`*-test-only-key*`) were
+**Everything here is fake.** Passwords are `example-…`; `locked_key` is encrypted with `example-admin-password`. The private keys (`*-test-only-key*`) were
 generated only for these files, are public with this repository and must never be used in a school.
 
 Keep the bytes: some files have a byte order mark, UTF-16 or CRLF line ends on purpose
@@ -68,7 +68,7 @@ Keep the bytes: some files have a byte order mark, UTF-16 or CRLF line ends on p
 | `picture` | the picture is not JPEG or PNG |
 | `unknown_file` | the tablet does not take a file of this name |
 | `needs_server` | an app from the school server, but no `server.json` |
-| `not_allowed` | right for Goldfish OS, not usable on a tablet: `admin.json` with hashes |
+| `not_allowed` | right for Goldfish OS, not usable for a setup: `admin.json` with hashes, `classroom.json` with the public key |
 
 ## Changing them
 

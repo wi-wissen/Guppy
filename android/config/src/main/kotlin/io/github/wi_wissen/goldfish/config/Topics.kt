@@ -12,6 +12,9 @@ import io.github.wi_wissen.goldfish.config.ProblemCode.VALUE
 // are no problems.
 
 private const val EXAMPLE_ADMIN_PASSWORD = "change-me"
+/** Wrong entries lock nobody out for good, so the length has to do it. For both passwords. */
+public const val ADMIN_PASSWORD_MIN: Int = 12
+
 private const val EXAMPLE_SCHOOL_KEY = "generate-me"
 
 private val NAME_PART = Regex("[a-z0-9]+")
@@ -39,15 +42,51 @@ internal fun Checker.oneOfTwo(root: Node.Obj, key: String, first: String, second
     return null
 }
 
+private val DAILY_RESTARTS = listOf("school", "on", "off")
+private val KEEP_LIMITS = listOf("session_mb" to 1..100_000, "days" to 1..365, "disk_percent" to 1..50)
+
+/** Which files of the shared account Goldfish OS keeps after its reset. Means nothing on a tablet. */
+private fun checkKeepFiles(c: Checker, root: Node.Obj, choices: List<String>) {
+    val keep = c.obj(root, "keep_files") ?: return
+    c.keys(keep, listOf("keep") + KEEP_LIMITS.map { it.first }, required = listOf("keep"))
+    val choice = c.text(keep, "keep")
+    if (choice != null && choice !in choices) {
+        val names = choices.dropLast(1).joinToString { "\"$it\"" }
+        c.addAt(
+            keep, "keep", VALUE,
+            "\"keep\" is $names or \"${choices.last()}\", not \"${echo(choice)}\".",
+            "\"keep\" ist $names oder \"${choices.last()}\", nicht \"${echo(choice)}\".",
+        )
+    }
+    for ((key, range) in KEEP_LIMITS) {
+        val value = c.number(keep, key) ?: continue
+        if (value >= range.first && value <= range.last && value % 1 == 0.0) continue
+        c.addAt(
+            keep, key, VALUE,
+            "\"$key\" is a whole number from ${range.first} to ${range.last}.",
+            "\"$key\" ist eine ganze Zahl von ${range.first} bis ${range.last}.",
+        )
+    }
+}
+
 internal fun checkDevice(c: Checker, root: Node.Obj): DeviceConfig {
     c.keys(
-        root, listOf("version", "room", "number", "role", "login", "cache", "server", "updates"),
+        root, listOf("version", "room", "number", "role", "login", "daily_restart", "keep_files", "cache", "server", "updates"),
         required = listOf("room", "number"),
     )
     c.bool(root, "cache")
     c.bool(root, "server")
     val role = c.oneOfTwo(root, "role", "teacher", "pupil")
     val login = c.oneOfTwo(root, "login", "automatic", "screen")
+    val daily = c.text(root, "daily_restart")
+    if (daily != null && daily !in DAILY_RESTARTS) {
+        c.addAt(
+            root, "daily_restart", VALUE,
+            "\"daily_restart\" is \"school\", \"on\" or \"off\", not \"${echo(daily)}\".",
+            "\"daily_restart\" ist \"school\", \"on\" oder \"off\", nicht \"${echo(daily)}\".",
+        )
+    }
+    checkKeepFiles(c, root, DAILY_RESTARTS)
     val updates = c.text(root, "updates")
     if (updates != null && updates != "stable" && updates != "testing" && !UPDATE_VERSION.matches(updates)) {
         c.addAt(
@@ -80,13 +119,13 @@ internal fun checkDevice(c: Checker, root: Node.Obj): DeviceConfig {
 
 internal fun checkAdmin(c: Checker, root: Node.Obj): AdminConfig {
     if ("password_hash" in root.entries && "password" !in root.entries) {
-        c.keys(root, listOf("version", "password_hash", "boot_hash"), required = listOf("password_hash"))
-        val hash = c.text(root, "password_hash")
-        if (hash != null && !PASSWORD_HASH.matches(hash)) {
-            c.addAt(
-                root, "password_hash", VALUE,
-                "\"password_hash\" is not a password hash.", "\"password_hash\" ist kein Passwort-Hash.",
-            )
+        c.keys(root, listOf("version", "password_hash", "root_hash", "boot_hash"), required = listOf("password_hash"))
+        val (hash, mainHash) = listOf("password_hash", "root_hash").map { key ->
+            c.text(root, key)?.also {
+                if (!PASSWORD_HASH.matches(it)) {
+                    c.addAt(root, key, VALUE, "\"$key\" is not a password hash.", "\"$key\" ist kein Passwort-Hash.")
+                }
+            }
         }
         val boot = c.text(root, "boot_hash")
         if (boot != null && !BOOT_HASH.matches(boot)) {
@@ -96,18 +135,39 @@ internal fun checkAdmin(c: Checker, root: Node.Obj): AdminConfig {
                 "\"boot_hash\" ist kein Hash eines Startmenü-Passworts.",
             )
         }
-        return AdminConfig.Hashes(hash.orEmpty(), boot)
+        return AdminConfig.Hashes(hash.orEmpty(), mainHash, boot)
     }
-    c.keys(root, listOf("version", "password"), required = listOf("password"))
-    val password = c.text(root, "password")
-    if (password == EXAMPLE_ADMIN_PASSWORD) {
+    // A file may hold one of them only; whoever sets the tablet up types the other one.
+    val names = listOf("password", "root_password")
+    c.keys(root, listOf("version") + names)
+    val values = names.associateWith { c.text(root, it) }
+    if (names.none { it in root.entries }) {
+        c.add(root, ProblemCode.MISSING_KEY, "\"password\" is missing.", "\"password\" fehlt.")
+    }
+    for ((key, value) in values) {
+        if (value == EXAMPLE_ADMIN_PASSWORD) {
+            c.addAt(
+                root, key, EXAMPLE,
+                "\"$key\" is still the example value \"change-me\".",
+                "\"$key\" ist noch der Beispielwert \"change-me\".",
+            )
+        } else if (value != null && length(value) < ADMIN_PASSWORD_MIN) {
+            c.addAt(
+                root, key, VALUE,
+                "\"$key\" needs at least $ADMIN_PASSWORD_MIN characters.",
+                "\"$key\" braucht mindestens $ADMIN_PASSWORD_MIN Zeichen.",
+            )
+        }
+    }
+    val (password, mainPassword) = names.map(values::get)
+    if (password != null && password != EXAMPLE_ADMIN_PASSWORD && password == mainPassword) {
         c.addAt(
-            root, "password", EXAMPLE,
-            "\"password\" is still the example value \"change-me\".",
-            "\"password\" ist noch der Beispielwert \"change-me\".",
+            root, "root_password", DUPLICATE,
+            "\"root_password\" is the same as \"password\".",
+            "\"root_password\" ist dasselbe wie \"password\".",
         )
     }
-    return AdminConfig.PlainPassword(password.orEmpty())
+    return AdminConfig.Passwords(password, mainPassword)
 }
 
 internal fun checkNetwork(c: Checker, root: Node.Obj): NetworkConfig {
@@ -133,7 +193,32 @@ internal fun checkNetwork(c: Checker, root: Node.Obj): NetworkConfig {
     return NetworkConfig(Wifi(ssid.orEmpty(), password?.ifEmpty { null }, hidden, "password" !in wifi.entries))
 }
 
+/** The form a school server hands out and a tablet stores. Not for a setup. */
+private fun checkSharedKey(c: Checker, root: Node.Obj): ClassroomConfig? {
+    c.keys(root, listOf("version", "school_public_key", "locked_key", "private_key"), required = listOf("school_public_key"))
+    fun <T> part(name: String, parse: (String) -> T): T? {
+        val text = c.text(root, name) ?: return null
+        return try {
+            parse(text)
+        } catch (error: SchoolKey.FormatException) {
+            c.addAt(root, name, KEY_FORMAT, "\"$name\": ${error.en}", "\"$name\": ${error.de}")
+            null
+        }
+    }
+    val public = part("school_public_key", SchoolPublicKey::parseOrThrow)
+    val locked = part("locked_key", LockedSchoolKey::parseOrThrow)
+    val private = part("private_key", SchoolKey::parseOrThrow)
+    if (setOfNotNull(public, locked?.public, private?.public).size > 1) {
+        c.addAt(
+            root, "school_public_key", KEY_FORMAT,
+            "the parts belong to different keys.", "die Teile gehören zu verschiedenen Schlüsseln.",
+        )
+    }
+    return public?.let { ClassroomConfig(it, private, locked) }
+}
+
 internal fun checkClassroom(c: Checker, root: Node.Obj): ClassroomConfig? {
+    if ("school_public_key" in root.entries) return checkSharedKey(c, root)
     c.keys(root, listOf("version", "private_key"), required = listOf("private_key"))
     val key = c.text(root, "private_key") ?: return null
     if (key.pyStrip() == EXAMPLE_SCHOOL_KEY) {
@@ -147,7 +232,7 @@ internal fun checkClassroom(c: Checker, root: Node.Obj): ClassroomConfig? {
         return null
     }
     return try {
-        ClassroomConfig(SchoolKey.parseOrThrow(key))
+        SchoolKey.parseOrThrow(key).let { ClassroomConfig(it.public, it) }
     } catch (error: SchoolKey.FormatException) {
         c.addAt(root, "private_key", KEY_FORMAT, "\"private_key\": ${error.en}", "\"private_key\": ${error.de}")
         null
@@ -258,7 +343,7 @@ private fun checkDriveUrl(c: Checker, node: Node, url: String) {
 }
 
 internal fun checkDesktop(c: Checker, root: Node.Obj): DesktopConfig {
-    c.keys(root, listOf("version", "bookmarks", "wallpaper", "pointer", "layout", "appearance"))
+    c.keys(root, listOf("version", "bookmarks", "wallpaper", "pointer", "layout", "appearance", "daily_restart", "keep_files", "account_name"))
     val bookmarks = c.list(root, "bookmarks")?.items.orEmpty().mapIndexedNotNull { index, item ->
         val mark = c.asObject(index.toString(), item) ?: return@mapIndexedNotNull null
         c.keys(mark, listOf("title", "url"), required = listOf("title", "url"))
@@ -300,6 +385,17 @@ internal fun checkDesktop(c: Checker, root: Node.Obj): DesktopConfig {
         "taskbar" -> DesktopLayout.TASKBAR
         "dock" -> DesktopLayout.DOCK
         else -> null
+    }
+    // The next three are for Goldfish OS only.
+    c.oneOfTwo(root, "daily_restart", "on", "off")
+    checkKeepFiles(c, root, listOf("on", "off"))
+    val account = c.text(root, "account_name")
+    if (account != null && (length(account) > 40 || account != account.pyStrip() || account.any { it in ":,&" || it.isISOControl() })) {
+        c.addAt(
+            root, "account_name", VALUE,
+            "\"account_name\" is a name of 1 to 40 characters without : , & and without spaces at the start or end.",
+            "\"account_name\" ist ein Name aus 1 bis 40 Zeichen ohne : , & und ohne Leerzeichen am Anfang oder Ende.",
+        )
     }
     return DesktopConfig(bookmarks, wallpaper, pointer, layout, checkAppearance(c, root))
 }

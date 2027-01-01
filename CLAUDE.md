@@ -13,7 +13,8 @@ app: `docs/SETUP-PROTOCOL.md`. Change it there first, then in both parts.
   "built", never "accepted".
 - Check a technique against current documentation before building on it. If something does not
   work as specified, report the finding and an alternative; do not silently change scope.
-- One run of the tests without an unexplained red is enough before a merge. Repeats run only at night, on `main`.
+- One run of the tests without an unexplained red is enough before a merge. There are no night runs; repeats and the tests
+  with the real apps run only by hand.
 - Changes to the classroom protocol go to `goldfish-os` first, backward compatible, with a test.
 - Keys, passwords and Wi-Fi data never go into the repository or into logs.
 - Names, colours and icons come from Goldfish OS (orange #F5821F, amber #FFB000, navy #1B2B4B,

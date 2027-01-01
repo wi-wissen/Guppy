@@ -36,8 +36,15 @@ class ModelsTest {
 
     @Test
     fun admin() {
-        assertEquals("example-Tür \"4\" \\ ' $(id)", valid<AdminConfig.PlainPassword>("admin.json").password)
-        assertTrue(valid<AdminConfig.Hashes>("admin-hashes.json").passwordHash.startsWith("$6$"))
+        val both = valid<AdminConfig.Passwords>("admin.json")
+        assertEquals("example-Tür \"4\" \\ ' $(id)", both.password)
+        assertEquals("example-für den Tresor", both.mainPassword)
+        val main = valid<AdminConfig.Passwords>("admin-main-only.json")
+        assertNull(main.password)
+        assertEquals("zwölf-stark-", main.mainPassword)
+        val hashes = valid<AdminConfig.Hashes>("admin-hashes.json")
+        assertTrue(hashes.passwordHash.startsWith("$6$"))
+        assertTrue(hashes.mainHash!!.startsWith("\$y$"))
     }
 
     @Test
@@ -183,11 +190,11 @@ class ModelsTest {
     /** The seed and the public key of the file belong together: a signature of one fits the other. */
     @Test
     fun schoolKey() {
-        val key = valid<ClassroomConfig>("classroom-test-only-key.json").schoolKey
-        val crlf = valid<ClassroomConfig>("classroom-crlf-test-only-key.json").schoolKey
+        val key = valid<ClassroomConfig>("classroom-test-only-key.json").privateKey!!
+        val crlf = valid<ClassroomConfig>("classroom-crlf-test-only-key.json").privateKey!!
         assertEquals(key.privateKeyPem, crlf.privateKeyPem)
-        assertEquals("ssh-ed25519", key.publicKeyLine().substringBefore(' '))
-        assertTrue(key.fingerprint().matches(Regex("SHA256:[A-Za-z0-9+/]{43}")))
+        assertEquals("ssh-ed25519", key.public.line.substringBefore(' '))
+        assertTrue(key.public.fingerprint().matches(Regex("SHA256:[A-Za-z0-9+/]{43}")))
         assertNotSame(key.seed, key.seed)
 
         val point = key.publicKey
@@ -204,8 +211,26 @@ class ModelsTest {
             update(byteArrayOf(1, 2, 3))
             assertTrue(verify(signature))
         }
-        assertArrayEquals(key.publicBlob.copyOfRange(key.publicBlob.size - 32, key.publicBlob.size), key.publicKey)
+        assertArrayEquals(key.public.publicBlob.takeLast(32).toByteArray(), key.publicKey)
         assertNull(SchoolKey.parse("no key"))
+    }
+
+    /** What a tablet stores is read back, with and without the parts it need not have. */
+    @Test
+    fun classroom() {
+        val public = valid<ClassroomConfig>("classroom-public.json")
+        assertNull(public.privateKey)
+        assertNull(public.lockedKey)
+        val shared = valid<ClassroomConfig>("classroom-shared-test-only-key.json")
+        val stored = valid<ClassroomConfig>("classroom-stored-test-only-key.json")
+        for (config in listOf(public, shared, stored)) {
+            assertEquals(stored.privateKey!!.public, config.publicKey)
+            val again = parse<ClassroomConfig>("classroom.json", config.toBytes().decodeToString())
+            assertEquals(config.publicKey, again.publicKey)
+            assertEquals(config.lockedKey?.pem, again.lockedKey?.pem)
+            assertEquals(config.privateKey?.privateKeyPem, again.privateKey?.privateKeyPem)
+        }
+        assertNull("nothing was decrypted", shared.lockedKey!!.opened(shared.lockedKey.encrypted))
     }
 
     @Test
@@ -215,7 +240,7 @@ class ModelsTest {
         val picture = Fixtures.bytes("$dir/school.png")
         val text = requireNotNull(GoldfishConfig.parsePackage(files, Wallpaper(picture.size.toLong(), picture)).getOrNull()).let {
             // The parts too: a log may print only one of them.
-            listOf(it, it.admin, it.network, it.classroom, it.classroom?.schoolKey, it.server).joinToString("\n")
+            listOf(it, it.admin, it.network, it.classroom, it.classroom?.privateKey, it.classroom?.publicKey, it.server).joinToString("\n")
         }
         val pairing = requireNotNull((GoldfishConfig.parse("server.json", files.getValue(ConfigFile.SERVER)).getOrNull() as ServerConfig).pairingKey)
         for (secret in listOf("example-secret", "example-wifi", pairing, "PRIVATE KEY")) assertFalse(secret, secret in text)

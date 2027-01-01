@@ -64,7 +64,7 @@ export function wallpaperName(files: ConfigFiles): string | null {
 
 /**
  * The problems of all files together: each file, the required ones, the
- * picture named in desktop.json, apps from a school server and a plain password.
+ * picture named in desktop.json, apps from a school server, both passwords and the usable key.
  */
 export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Problem[] {
   const problems: Problem[] = [];
@@ -90,8 +90,20 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
     if (name === "admin.json" && doc.data.has("password_hash")) {
       problems.push({
         file: name, line: doc.line(["password_hash"]), code: "not_allowed",
-        en: "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
-        de: "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash.",
+        en: "a tablet needs the passwords themselves, not their hashes. It stores only its own hashes of them.",
+        de: "ein Tablet braucht die Passwörter selbst, nicht ihre Hashes. Es speichert davon nur eigene Hashes.",
+      });
+    } else if (name === "admin.json") {
+      // A tablet without one of the two would have a page nobody can open.
+      for (const key of ["password", "root_password"]) {
+        if (!doc.data.has(key)) problems.push({ file: name, line: doc.line([]), code: "missing_key", en: `"${key}" is missing.`, de: `"${key}" fehlt.` });
+      }
+    }
+    if (name === "classroom.json" && doc.data.has("school_public_key")) {
+      problems.push({
+        file: name, line: doc.line(["school_public_key"]), code: "not_allowed",
+        en: 'a setup needs "private_key" alone. This form comes from the school server only.',
+        de: 'eine Einrichtung braucht nur "private_key". Diese Form kommt nur vom Schulserver.',
       });
     }
     if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));

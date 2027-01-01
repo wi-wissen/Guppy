@@ -9,14 +9,15 @@ export interface Password {
   again: string;
 }
 
-/** What nobody but the school can know: the admin password, and the Wi-Fi if it likes. */
+/** What nobody but the school can know: the two passwords, and the Wi-Fi if it likes. */
 export default defineComponent({
   name: "BasicsForm",
   components: { TextField, TickBox },
   props: {
-    part: { type: String as PropType<"password" | "wifi">, required: true },
-    password: { type: Object as PropType<Password>, required: true },
-    wifi: { type: Object as PropType<Wifi>, required: true },
+    part: { type: String as PropType<"password" | "mainPassword" | "wifi">, required: true },
+    /** The one of the part on show. */
+    password: { type: Object as PropType<Password>, default: () => ({ first: "", again: "" }) },
+    wifi: { type: Object as PropType<Wifi>, default: () => ({ ssid: "", password: "", hidden: false }) },
     /** What the rules say about it, "" if nothing. */
     problem: { type: String, default: "" },
     disabled: Boolean,
@@ -44,13 +45,13 @@ export default defineComponent({
 
 <template>
   <fieldset :disabled="disabled">
-    <template v-if="part === 'password'">
-      <legend class="mb-1 text-lg font-semibold">{{ $t.basics.password }}</legend>
-      <p class="mb-3 text-sm text-on-surface-variant">{{ $t.basics.passwordText }}</p>
+    <template v-if="part !== 'wifi'">
+      <legend class="mb-1 text-lg font-semibold">{{ $t.basics[part] }}</legend>
+      <p class="mb-3 text-sm text-on-surface-variant">{{ $t.basics[`${part}Text`] }}</p>
       <div class="grid gap-3 sm:grid-cols-2">
-        <TextField id="password" :label="$t.basics.password" :type="visible ? 'text' : 'password'" :model-value="password.first" @update:model-value="type({ first: $event })" />
+        <TextField :id="part" :label="$t.basics[part]" :type="visible ? 'text' : 'password'" :model-value="password.first" @update:model-value="type({ first: $event })" />
         <TextField
-          id="password-again" :label="$t.basics.passwordAgain" :type="visible ? 'text' : 'password'" :model-value="password.again" :wrong="differs"
+          :id="`${part}-again`" :label="$t.basics[`${part}Again`]" :type="visible ? 'text' : 'password'" :model-value="password.again" :wrong="differs"
           :hint="differs ? $t.basics.passwordDiffers : ''" @update:model-value="type({ again: $event })"
         />
       </div>
@@ -68,6 +69,6 @@ export default defineComponent({
       <TickBox v-if="wifi.ssid" class="mt-1" :model-value="wifi.hidden" :label="$t.basics.hidden" @update:model-value="connect({ hidden: $event })" />
     </template>
     <p v-if="problem" class="mt-2 text-sm text-error" role="status">{{ problem }}</p>
-    <TickBox v-if="(part === 'password' ? password.first : wifi.password)" v-model="visible" class="mt-1" :label="$t.basics.show" />
+    <TickBox v-if="(part === 'wifi' ? wifi.password : password.first)" v-model="visible" class="mt-1" :label="$t.basics.show" />
   </fieldset>
 </template>

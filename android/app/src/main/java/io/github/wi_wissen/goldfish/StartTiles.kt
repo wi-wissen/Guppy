@@ -59,7 +59,7 @@ class StartTiles(private val context: Context) {
             helpMissing = !account && graph.isLost(GuidedSwitch.REMOTE_CONTROL),
             noticesMissing = !account && Notices.allowedApps(settings).isNotEmpty() && graph.isLost(GuidedSwitch.NOTIFICATIONS),
             classroom = graph.teacher.isAvailable,
-            classroomSignIn = kiosk == null && graph.teacher.canSignIn,
+            classroomSignIn = kiosk == null && graph.teacher.asksFirst,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
             ownAccount = account,
             user = graph.ownAccount.name.value?.takeIf { account } ?: graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,

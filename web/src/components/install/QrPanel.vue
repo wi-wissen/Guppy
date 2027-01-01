@@ -2,9 +2,9 @@
 import { defineComponent, markRaw, type PropType } from "vue";
 import type { ConfigFileName } from "../../config/checks";
 import { type DeviceIdentity, deviceName, wifiOf } from "../../config/package";
-import { readDesktop, readPassword, writeDesktop } from "../../config/topics";
+import { type Passwords, readDesktop, readPasswords, writeDesktop } from "../../config/topics";
 import {
-  bestQr, EASY_QR_BYTES, hashPassword, MAX_QR_BYTES, MIN_OPEN_PASSWORD, newSetupCode, OPEN_BY_DEFAULT, openText, type QrContent, seal,
+  bestQr, EASY_QR_BYTES, hashPassword, MAX_QR_BYTES, newSetupCode, OPEN_BY_DEFAULT, openText, type QrContent, seal,
 } from "../../installer/qr";
 import type { Release } from "../../installer/release";
 import { WAY_TEXTS } from "../../installer/ways";
@@ -53,7 +53,7 @@ export default defineComponent({
     /** The whole school: the setup code stands in place of the QR code, never beside it. */
     showsCode: false,
     /** Hashing takes a moment, and the next tablet gets the same. */
-    hashed: { password: "", hash: "" },
+    hashed: { of: { admin: "", main: "" } as Passwords, admin: "", main: "" },
   }),
   computed: {
     oneTablet(): boolean {
@@ -62,11 +62,8 @@ export default defineComponent({
     sealed(): boolean {
       return this.chosen ?? !OPEN_BY_DEFAULT[this.oneTablet ? "tablet" : "school"];
     },
-    password(): string {
-      return readPassword(this.files.get("admin.json") ?? null);
-    },
-    weak(): boolean {
-      return !this.sealed && this.password !== "" && this.password.length < MIN_OPEN_PASSWORD;
+    passwords(): Passwords {
+      return readPasswords(this.files.get("admin.json") ?? null);
     },
     wifi(): ReturnType<typeof wifiOf> {
       const network = this.files.get("network.json");
@@ -113,7 +110,12 @@ export default defineComponent({
       this.chosen = sealed;
     },
     async content(): Promise<{ content: QrContent; pictureLeftOut: boolean }> {
-      if (this.hashed.password !== this.password) this.hashed = { password: this.password, hash: await hashPassword(this.password) };
+      const { passwords } = this;
+      if (this.hashed.of.admin !== passwords.admin || this.hashed.of.main !== passwords.main) {
+        const [admin, main] = await Promise.all([hashPassword(passwords.admin), hashPassword(passwords.main)]);
+        this.hashed = { of: passwords, admin, main };
+      }
+      const { admin, main } = this.hashed;
       const files = new Map([...this.files].filter(([name]) => name !== "device.json" && name !== "admin.json"));
       const desktop = files.get("desktop.json") ?? null;
       const look = readDesktop(desktop);
@@ -124,10 +126,10 @@ export default defineComponent({
       }
       const part = (text: string) => text.trim().toLowerCase() || undefined;
       const { room, number, role } = this.identity;
-      return { content: { room: part(room), number: part(number), role, admin: this.hashed.hash, files }, pictureLeftOut: look.wallpaper !== "" };
+      return { content: { room: part(room), number: part(number), role, admin, main, files }, pictureLeftOut: look.wallpaper !== "" };
     },
     async make(): Promise<void> {
-      if (!this.ready || this.weak || this.making || !this.apk) return;
+      if (!this.ready || this.making || !this.apk) return;
       this.making = true;
       this.forget();
       const { files, identity, sealed } = this;
@@ -170,7 +172,6 @@ export default defineComponent({
       <p class="mb-1 font-semibold" data-testid="qr-for">{{ oneTablet ? $t.qr.forTablet : $t.qr.forSchool }}</p>
       <p class="mb-3 text-sm text-on-surface-variant">{{ oneTablet ? $t.qr.forTabletText : $t.qr.forSchoolText }}</p>
       <TickBox class="mb-3" :model-value="sealed" :label="$t.qr.protect" :text="$t.qr.protectText" data-testid="protect" @update:model-value="choose" />
-      <p v-if="weak" class="mb-3 flex items-start gap-2 text-sm text-error" role="status" data-testid="weak"><AppIcon name="warning" class="size-5" />{{ $t.qr.weak }}</p>
     </div>
 
     <template v-if="made">
@@ -201,7 +202,7 @@ export default defineComponent({
     </template>
     <template v-else>
       <AdviceBox v-if="tooLarge" class="mb-4" :advice="[$t.qr.tooLarge, '']" data-testid="too-large" />
-      <button type="button" class="btn-filled" :disabled="!ready || weak || making" data-testid="make" @click="make">{{ making ? $t.qr.making : $t.qr.make }}</button>
+      <button type="button" class="btn-filled" :disabled="!ready || making" data-testid="make" @click="make">{{ making ? $t.qr.making : $t.qr.make }}</button>
     </template>
 
     <div class="mt-6 border-t border-outline-variant pt-5 print:hidden">

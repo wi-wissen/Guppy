@@ -1,8 +1,8 @@
 /*
  * The app this site delivers. The build puts apk/releases.json and the APK files next to the pages
- * (scripts/site-releases.py), so that nothing is loaded from elsewhere.
+ * (scripts/site_releases.py), so that nothing is loaded from elsewhere.
  */
-/** "preview" is there only as long as nothing has been released: signed with a key that nobody keeps, never updated. */
+/** "preview" is there only as long as the signing key is missing: signed with a key that nobody keeps, never updated. */
 export const CHANNELS = ["stable", "testing", "preview"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
@@ -36,7 +36,7 @@ function isRelease(value: unknown): value is Release {
     typeof it.sha256 === "string" && /^[0-9a-f]{64}$/.test(it.sha256);
 }
 
-/** What the site offers, nothing if there is no release yet. */
+/** What the site offers, nothing if there is no app yet. */
 export async function loadReleases(base: URL, fetcher: typeof fetch = fetch): Promise<ReleaseList> {
   const response = await fetcher(new URL("apk/releases.json", base), { cache: "no-cache" });
   if (response.status === 404) return { releases: {}, signer: "" };

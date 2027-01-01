@@ -71,7 +71,7 @@ check("which the log names when it comes to the front", until(lambda: BROWSERS &
 shell("input keyevent KEYCODE_HOME")
 set_up({
     "device.json": {"room": "e2e", "number": "10"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "desktop.json": {"bookmarks": [{"title": "Test", "url": f"{OWN}/ways"}, {"title": "Another", "url": f"{OWN}/another"}]},
     "android.json": {"web_apps": [{"url": f"{OWN}/ways", "open": "browser"}], "kiosk": {"enabled": True, "web_apps": [f"{OWN}/ways"]}},
 }, os.environ["GUPPY_APK"])

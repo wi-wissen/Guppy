@@ -26,6 +26,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.KeyPair
+import java.security.PublicKey
 import java.time.Duration
 import java.time.Instant
 import java.util.Collections
@@ -58,9 +59,9 @@ internal interface PupilSshHandler {
  */
 internal class PupilSsh(private val config: PupilConfig, private val handler: PupilSshHandler) : AutoCloseable {
     private val log = LoggerFactory.getLogger(PupilSsh::class.java)
-    private val school: KeyPair = config.schoolKey.keyPair()
+    private val school: PublicKey = config.schoolKey.publicKey()
     private val hostKey: KeyPair = config.hostKey.keyPair
-    private val certificate = hostCertificate(school, hostKey.public, config.name)
+    private val certificate = checkNotNull(parseCertificate(config.certificate))
     private val timer = ScheduledThreadPoolExecutor(1) { Thread(it, "classroom-ssh-timer").apply { isDaemon = true } }
         .apply { removeOnCancelPolicy = true }
     private val sessions: MutableSet<Session> = Collections.synchronizedSet(LinkedHashSet())
@@ -119,10 +120,10 @@ internal class PupilSsh(private val config: PupilConfig, private val handler: Pu
     }
 
     /** Whether [key] may sign in. The library checks the signature that proves its possession. */
-    private fun accepted(user: String?, key: java.security.PublicKey?, session: ServerSession): Boolean {
+    private fun accepted(user: String?, key: PublicKey?, session: ServerSession): Boolean {
         if (user != SSH_USER) return false
         if (key is OpenSshCertificate) {
-            val problem = certificateProblem(key, OpenSshCertificate.Type.USER, school.public, CERT_PRINCIPAL)
+            val problem = certificateProblem(key, OpenSshCertificate.Type.USER, school, CERT_PRINCIPAL)
             if (problem != null) {
                 log.info("certificate refused: {}", problem)
                 return false
@@ -131,7 +132,7 @@ internal class PupilSsh(private val config: PupilConfig, private val handler: Pu
             return true
         }
         session.setAttribute(VALID_UNTIL, Instant.MAX)
-        return key != null && KeyUtils.compareKeys(key, school.public)
+        return key != null && KeyUtils.compareKeys(key, school)
     }
 
     /** Lets in private addresses only, and not more connections than the limits. */

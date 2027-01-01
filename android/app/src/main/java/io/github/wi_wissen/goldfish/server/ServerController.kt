@@ -11,9 +11,11 @@ import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
 import io.github.wi_wissen.goldfish.classroom.TeacherPermission
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
-import io.github.wi_wissen.goldfish.config.SchoolKey
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.SchoolPublicKey
 import io.github.wi_wissen.goldfish.config.ServerConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,15 +40,17 @@ data class ServerStatus(
     val address: String = "",
     val code: String = "",
     val problem: ServerProblem? = null,
-    /** The server's admin password has a form this tablet cannot check. */
+    /** One of the server's two passwords has a form this tablet cannot check. */
     val keepsOldPassword: Boolean = false,
+    /** Why this tablet has no certificate for the classroom yet. */
+    val certificate: ServerProblem? = null,
 )
 
 /** The permission of a signed-in teacher: a key made for this session and its certificate until midnight. */
 class TeacherPass(val user: String, val key: DeviceKey, val certificate: TeacherCertificate) {
     /** Null if it has ended, or if the server signs with another key than the one of the school. */
-    fun permission(school: SchoolKey): TeacherPermission? = try {
-        TeacherPermission.WithCertificate(key, certificate.text, school.publicKeyLine())
+    fun permission(school: SchoolPublicKey): TeacherPermission? = try {
+        TeacherPermission.WithCertificate(key, certificate.text, school.line)
     } catch (_: IllegalArgumentException) {
         null
     }
@@ -89,8 +93,12 @@ class ServerController(private val context: Context, private val graph: AppGraph
         return ServerSync(DeviceIdentity(graph.state.deviceId, name), graph.schoolConnections, ::find)
     }
 
+    /** Why the server signs nothing for this tablet. */
+    @Volatile
+    private var refused: ServerProblem? = null
+
     private fun show(problem: ServerProblem? = null) {
-        status.value = pairing?.let { ServerStatus(it.name, it.address, it.code, problem, stored.keepsOldAdminPassword) } ?: ServerStatus(problem = problem)
+        status.value = pairing?.let { ServerStatus(it.name, it.address, it.code, problem, stored.keepsOldPassword, refused) } ?: ServerStatus(problem = problem)
     }
 
     /** Pairs if `server.json` says so, reports this tablet and takes changed settings over. */
@@ -109,7 +117,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
                 stored = result.state
                 channel = result.updates
                 result.settings?.let { update ->
-                    graph.config.take(withOwnRules(update.files), update.wallpaper, update.adminPasswordHash)
+                    graph.config.take(withOwnKey(withOwnRules(update.files)), update.wallpaper, update.adminPasswordHash, update.mainPasswordHash)
                     stored = result.state.applied(update)
                     graph.applySettings()
                 }
@@ -118,9 +126,32 @@ class ServerController(private val context: Context, private val graph: AppGraph
                 show(ServerProblem.BAD_SETTINGS)
                 return@withContext
             }
+            // Not without the report: the certificate is for the name in it.
+            if (result.reported) certify()
             result.problem?.let { Log.w("Guppy", "school server: ${it.problem}") }
             show(result.problem?.problem)
         }
+    }
+
+    /** A pupil tablet that has a school but no certificate for its name lets the server sign one. */
+    private fun certify() {
+        refused = null
+        val isPupil = graph.config.settings()?.device?.role == DeviceRole.PUPIL
+        if (!isPupil || graph.config.model(ConfigFile.CLASSROOM) == null || graph.certificate.current() != null) return
+        try {
+            val certificate = sync().hostCertificate(stored, graph.config.deviceKey().publicKeyLine, inventory())
+            if (graph.certificate.keep(certificate)) graph.pupil.refresh() else refused = ServerProblem.BAD_ANSWER
+        } catch (e: ServerException) {
+            refused = e.problem
+        }
+        refused?.let { Log.w("Guppy", "no certificate for the classroom: $it") }
+    }
+
+    /** The server never sends the usable key. A teacher tablet that has opened it keeps it as long as it is the same. */
+    private fun withOwnKey(files: Map<ConfigFile, ByteArray>): Map<ConfigFile, ByteArray> {
+        val sent = files[ConfigFile.CLASSROOM]?.let { GoldfishConfig.parse(ConfigFile.CLASSROOM, it).getOrNull() } as? ClassroomConfig ?: return files
+        val own = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.privateKey?.takeIf { it.public == sent.publicKey } ?: return files
+        return files + (ConfigFile.CLASSROOM to ClassroomConfig(sent.publicKey, own, sent.lockedKey).toBytes())
     }
 
     private fun withOwnRules(files: Map<ConfigFile, ByteArray>): Map<ConfigFile, ByteArray> {
@@ -168,9 +199,10 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     suspend fun inspect(address: String): Peer = withContext(Dispatchers.IO) { sync().inspect(address) }
 
-    suspend fun pair(peer: Peer, adminPassword: CharArray) {
+    /** [mainPassword]: that of the server. */
+    suspend fun pair(peer: Peer, mainPassword: CharArray) {
         mutex.withLock {
-            withContext(Dispatchers.IO) { stored = sync().pair(stored, peer, adminPassword) }
+            withContext(Dispatchers.IO) { stored = sync().pair(stored, peer, mainPassword) }
             show()
         }
         run()
@@ -180,6 +212,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
     suspend fun unpair() = mutex.withLock {
         endSession()
         channel = null
+        refused = null
         withContext(Dispatchers.IO) {
             graph.config.remove(ConfigFile.SERVER)
             stored = ServerState.EMPTY
@@ -191,6 +224,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
     fun forget() {
         endSession()
         channel = null
+        refused = null
         known = null
         status.value = ServerStatus()
     }
@@ -290,7 +324,9 @@ fun ServerProblem.text(): Int = when (this) {
     ServerProblem.WRONG_CERTIFICATE -> R.string.server_wrong_certificate
     ServerProblem.WRONG_KEY -> R.string.server_wrong_key
     ServerProblem.TWO_SERVERS -> R.string.server_two
-    ServerProblem.WRONG_PASSWORD -> R.string.login_wrong
+    ServerProblem.WRONG_PASSWORD -> R.string.server_wrong_password
+    ServerProblem.NAME_TAKEN -> R.string.server_name_taken
+    ServerProblem.NO_SCHOOL_KEY -> R.string.server_no_school_key
     ServerProblem.TOO_MANY_ATTEMPTS -> R.string.server_too_many
     ServerProblem.NOT_PAIRED -> R.string.server_not_paired
     ServerProblem.SIGNED_OUT -> R.string.drive_closed

@@ -20,7 +20,7 @@ public enum class ServerProblem {
     /** Two school servers hold the key: switch the role off on one of them. */
     TWO_SERVERS,
 
-    /** Wrong admin password of the server. */
+    /** Wrong main password of the server. */
     WRONG_PASSWORD,
 
     /** Too many failed attempts: the server refuses for some minutes. */
@@ -37,6 +37,12 @@ public enum class ServerProblem {
 
     /** This device has no school server role. */
     NO_SERVER,
+
+    /** Another device had the name of this tablet lately: no certificate for the classroom. */
+    NAME_TAKEN,
+
+    /** The server cannot sign: it has no school key it can use. */
+    NO_SCHOOL_KEY,
 
     /** The settings of the server are not valid, see [ServerException.problems]. */
     BAD_SETTINGS,

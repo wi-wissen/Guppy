@@ -34,6 +34,7 @@ internal class SchoolServerProcess(
     val fingerprint = requireNotNull(ready.text("fingerprint"))
     val code = requireNotNull(ready.text("code"))
     val adminPassword = requireNotNull(ready.text("admin_password"))
+    val mainPassword = requireNotNull(ready.text("main_password"))
     val log: String get() = File(directory, "server.log").readText()
     val found = FoundServer(name, listOf(address), setOf("server"))
 

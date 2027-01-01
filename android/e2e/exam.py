@@ -152,6 +152,14 @@ def closings():
     return shell("logcat -d -s Guppy:I").count("closed the choice of pictures")
 
 
+def closing_ended():
+    """On a slow emulator the page that was closed can report itself once more, seconds later. Guppy then closes what is open
+    by that time, so nothing new is opened before."""
+    shell("input keyevent HOME")
+    counts = []
+    return until(lambda: counts.append(closings()) or time.sleep(1) or len(counts) > 3 and len(set(counts[-4:])) == 1, 30)
+
+
 def file_app():
     name = re.search(r"^package:(\S*documentsui)$", shell("pm list packages documentsui"), re.M)
     return name.group(1) if name else ""
@@ -178,7 +186,7 @@ twins = present(CLOCKS + CALENDARS)
 check("this Android has a clock or a calendar of its own", twins)
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "android.json": {"remove": standard_without("documents", "calculator", "clock", "calendar")},
     "netdrives.json": {"services": [{"name": "Schule", "drives": [{"name": "Eigene Dateien", "url": "dav://10.0.2.2:8765/"}]}]},
 }, os.environ["GUPPY_APK"])
@@ -277,6 +285,7 @@ check("nobody closes them", files_open(1), front())
 shell("input keyevent HOME")
 ask("gallery")
 check("but not those of an app that is not on the list", not elsewhere(), front())
+closing_ended()
 ask("browse", f"--es from {file_app()}")
 if check("the dialog that also names other apps", files_open(20), front()):
     time.sleep(2)

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "room": "r204",
+  "number": "07",
+  "daily_restart": "yes",
+  "keep_files": {
+    "keep": "no",
+    "session_mb": 0,
+    "days": 1.5,
+    "disk_percent": "10",
+    "more": 1
+  }
+}

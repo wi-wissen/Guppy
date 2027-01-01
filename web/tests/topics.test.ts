@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { checkFile } from "../src/config/package";
 import { newPairingKey, newSchoolKey } from "../src/config/school-key";
 import {
-  dataOf, isChanged, isReadable, newService, packageFrom, readApps, readDesktop, readPassword, readSchoolKey, readServer, readServices, readWifi,
-  withScheme, writeApps, writeDesktop, writePassword, writeSchoolKey, writeServer, writeServices, writeWifi,
+  dataOf, isChanged, isReadable, newService, packageFrom, readApps, readDesktop, readPasswords, readSchoolKey, readServer, readServices, readWifi,
+  withScheme, writeApps, writeDesktop, writePasswords, writeSchoolKey, writeServer, writeServices, writeWifi,
 } from "../src/config/topics";
 import { readZip, writeZip } from "../src/config/zip";
 
@@ -12,7 +12,7 @@ const file = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
 describe("forms", () => {
   it("write nothing for the standard", () => {
     expect([
-      writePassword(""), writeWifi(readWifi(null)), writeApps(readApps(null), null), writeDesktop(readDesktop(null), null), writeServices([]),
+      writePasswords({ admin: "", main: "" }), writeWifi(readWifi(null)), writeApps(readApps(null), null), writeDesktop(readDesktop(null), null), writeServices([]),
       writeServices([newService()]), writeSchoolKey(" \n"), writeServer({ key: "", server: "" }),
     ]).toEqual(Array(8).fill(null));
   });
@@ -20,7 +20,7 @@ describe("forms", () => {
   it("read back what they write", () => {
     const wifi = { ssid: "School", password: "long enough", hidden: true };
     expect(readWifi(writeWifi(wifi))).toEqual(wifi);
-    expect(readPassword(writePassword("  a b "))).toBe("  a b ");
+    for (const it of [{ admin: "  a b ", main: "c" }, { admin: "", main: "c" }]) expect(readPasswords(writePasswords(it))).toEqual(it);
     const services = [{ name: "Cloud", domain: "school.example", drives: [{ name: "Home", url: "davs://x.example/{user}", personal: true }] }];
     expect(readServices(writeServices(services))).toEqual(services);
     expect(checkFile("netdrives.json", writeServices(services)!)).toEqual([]);

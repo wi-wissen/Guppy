@@ -44,13 +44,17 @@ import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ViewMode
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
+import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.ui.ClassroomActions
 import io.github.wi_wissen.goldfish.ui.ClassroomScreen
 import io.github.wi_wissen.goldfish.ui.text
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
+import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
+import io.github.wi_wissen.goldfish.ui.UnlockKeyScreen
+import io.github.wi_wissen.goldfish.ui.rememberAction
 import io.github.wi_wissen.goldfish.ui.PicturesCovered
 import io.github.wi_wissen.goldfish.ui.ShowEndsProjectorDialog
 import kotlinx.coroutines.CoroutineScope
@@ -76,7 +80,12 @@ class TeacherActivity : ComponentActivity() {
         enableEdgeToEdge()
         val classroom = graph.teacher.open()
         if (classroom == null) {
-            if (graph.teacher.canSignIn && !graph.kiosk.screen.value.pinned) askToSignIn() else finishAndRemoveTask()
+            when {
+                graph.kiosk.screen.value.pinned -> finishAndRemoveTask()
+                graph.teacher.canSignIn -> askToSignIn()
+                graph.teacher.isLocked -> askForKey()
+                else -> finishAndRemoveTask()
+            }
             return
         }
         opened = classroom
@@ -98,6 +107,45 @@ class TeacherActivity : ComponentActivity() {
                 TeacherSignInScreen(session?.user, { startActivity(FilesActivity.forClassroom(this)) }, { startActivity(Intent(this, AdminActivity::class.java)) }, ::finishAndRemoveTask)
             }
         }
+        waitForTheRoom()
+    }
+
+    /** The school's key came locked from the school server. The admin password opens it, once. */
+    private fun askForKey() {
+        setContent {
+            SchoolTheme {
+                var checking by remember { mutableStateOf(false) }
+                var message by remember { mutableStateOf<LoginMessage?>(null) }
+                val run = rememberAction()
+                LaunchedEffect(message) {
+                    while (true) {
+                        val left = graph.auth.remainingWait()
+                        if (left == 0L) {
+                            if (message is LoginMessage.Wait) message = null
+                            break
+                        }
+                        message = LoginMessage.Wait("%d:%02d".format(left / 60, left % 60))
+                        delay(1_000)
+                    }
+                }
+                UnlockKeyScreen(checking, message, ::finishAndRemoveTask) { password ->
+                    checking = true
+                    message = null
+                    run {
+                        when (withContext(Dispatchers.Default) { graph.teacher.unlock(password) }) {
+                            is AdminAuth.Result.Ok -> recreate()
+                            AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
+                            is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")
+                        }
+                        checking = false
+                    }
+                }
+            }
+        }
+        waitForTheRoom()
+    }
+
+    private fun waitForTheRoom() {
         lifecycleScope.launch {
             // Only certain apps, or the lock page: then there is no way in here either.
             launch { graph.kiosk.screen.first { it.pinned }; finishAndRemoveTask() }

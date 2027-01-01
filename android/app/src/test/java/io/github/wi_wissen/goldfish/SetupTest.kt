@@ -11,6 +11,7 @@ import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStatus
 import io.github.wi_wissen.goldfish.setup.SetupStore
+import io.github.wi_wissen.goldfish.store.AdminRight
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.PasswordHash
@@ -23,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class SetupTest {
@@ -46,7 +48,8 @@ class SetupTest {
         assertEquals("""{"ok":true,"missing_switches":["remote_control"]}""", FinishOutcome.Accepted.toJson(listOf(GuidedSwitch.REMOTE_CONTROL)))
         assertTrue(state.finished && state.policiesPending)
         assertEquals("r204-07", config.settings()!!.device.name)
-        assertTrue(PasswordHash.verify("correct horse", config.passwordHash()!!))
+        assertTrue(PasswordHash.verify("correct horse", config.passwordHash(AdminRight.ADMIN)!!))
+        assertTrue(PasswordHash.verify("battery staple", config.passwordHash(AdminRight.MAIN)!!))
         assertTrue("nothing staged is left", staged.files().isEmpty() && !staged.hasFiles())
         assertEquals("closed", FinishOutcome.Closed, finisher.finish())
     }
@@ -86,9 +89,28 @@ class SetupTest {
     }
 
     @Test
+    fun `no tablet is without its main password`() {
+        send("device.json", DEVICE_JSON)
+        for (one in listOf("password", "root_password")) {
+            send("admin.json", """{"version": 1, "$one": "correct horse"}""")
+            assertFalse("the installer reads it in the status", staged.problems().getValue("admin.json").isEmpty())
+            assertEquals(listOf("invalid_file" to "admin.json"), codes(finisher.finish()))
+            assertFalse(state.finished)
+        }
+    }
+
+    @Test
+    fun `the school's key comes usable or not at all`() {
+        send("device.json", DEVICE_JSON)
+        send("admin.json", ADMIN_JSON)
+        send("classroom.json", File("../../shared/config-fixtures/valid/classroom-shared-test-only-key.json").readText())
+        assertEquals(listOf("invalid_file" to "classroom.json"), codes(finisher.finish()))
+    }
+
+    @Test
     fun `staged files are encrypted, limited and named`() {
         send("admin.json", ADMIN_JSON)
-        folder.root.walk().filter { it.isFile }.forEach { assertFalse(it.readBytes().toString(Charsets.ISO_8859_1).contains("horse")) }
+        folder.root.walk().filter { it.isFile }.forEach { assertFalse(it.readBytes().toString(Charsets.ISO_8859_1).let { text -> "horse" in text || "staple" in text }) }
         send("device.json", " ".repeat(GoldfishConfig.MAX_JSON_BYTES + 100))
         assertEquals("too_large", staged.problems().getValue("device.json").first().code.id)
         staged.write("wallpaper", "no picture".byteInputStream())

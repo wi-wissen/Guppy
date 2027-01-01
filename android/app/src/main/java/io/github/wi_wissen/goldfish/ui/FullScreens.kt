@@ -87,6 +87,12 @@ fun CoverScreen(state: ResetState.Running, saving: Boolean = false) {
     }
 }
 
+/** Above LocalSend for some seconds, while it gets the name of the tablet. */
+@Composable
+fun PreparingScreen() = FullScreen(R.drawable.mark_dark, stringResource(R.string.localsend_preparing), stringResource(R.string.localsend_preparing_text)) {
+    LinearWavyProgressIndicator(Modifier.padding(top = 16.dp).width(320.dp))
+}
+
 /** With the time on top, as on Android's own lock screen. */
 @Composable
 fun LockScreen(now: Pair<String, String> = rememberNow()) {
@@ -118,7 +124,7 @@ fun SetupNeededScreen(version: String, connected: Boolean) {
     }
 }
 
-/** The stored configuration is damaged. The admin password still opens the way out. */
+/** The stored configuration is damaged. The main password still opens the way out. */
 @Composable
 fun BrokenScreen(onAdmin: () -> Unit) {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.broken_title), stringResource(R.string.broken_text)) {
