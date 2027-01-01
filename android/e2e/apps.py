@@ -298,8 +298,8 @@ def installed(package):
 
 
 def results(expected, seconds=180, first=False):
-    """Waits for the end of the search. [expected]: package → result, installed version. [first]: right after the setup, when
-    the network still changes and the app repeats what it could not reach."""
+    """Waits for the end of the search. [expected]: package → result (or several possible ones), installed version. [first]:
+    right after the setup, when the network still changes and the app repeats what it could not reach."""
     state = {}
 
     def done():
@@ -314,7 +314,8 @@ def results(expected, seconds=180, first=False):
     as_expected = True
     for package, (result, version, meaning) in expected.items():
         now = state["results"].get(package), installed(package)
-        good = check(meaning, now == (result, version), f"{package}: {now}, expected {(result, version)}")
+        possible = (result,) if isinstance(result, str) else result
+        good = check(meaning, now[0] in possible and now[1] == version, f"{package}: {now}, expected {(result, version)}")
         as_expected = as_expected and good
     if not as_expected:  # later the log is too long: was it the app, or did the network change meanwhile?
         lines = shell("logcat -d -v time -s Guppy:* ConnectivityService:* WifiService:* WifiClientModeImpl:* NetworkMonitor:* | tail -60")

@@ -325,10 +325,12 @@ def tests():
 
     print("\n== Server and cache are off", flush=True)
     stop_school()
+    check("the tablet has an older version so far", (web.installed(free) or 0) < 4, web.installed(free))
     web.publish("4.0", free, 4, {4: web.app(free, 4, maker)})
     web.search()
     web.results({
-        free: ("UPDATED", 4, "F-Droid: as without a school server"),
+        # Within ten minutes after its start the tablet looks by itself. If that was just now, this search finds it done.
+        free: (("UPDATED", "CURRENT"), 4, "F-Droid: as without a school server"),
         own: ("NO_SERVER", 2, "the app of the school stays as it is"),
     }, 240)
     crash = web.shell("logcat -d -b crash -v brief")
