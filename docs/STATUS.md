@@ -227,3 +227,6 @@ Known problems:
 - 2026-12-31, open: Android 11 can show Android Auto instead of the start screen after a touch of "Home", once the design was switched between light and
   dark. Guppy begins and ends Android's car mode for that (`AndroidDeviceControl.setNight`). It seems that Android's home key sometimes keeps the car mode it saw
   in between; the log shows Android itself starting the car's home page. Seen in "two networks" on API 30: run 53050585642 and, the same page, a night run on main (52657707443).
+- 2027-01-01, open: when a teacher tablet ends a class while it shows its screen, by a reset or the sign-out, `Classroom.end` sends the devices "off" and
+  closes the connection at once, so "off" can get lost. A device then goes on showing until no teacher is connected to it any more; with one teacher
+  only that is at once. Seen in "teacher" (run 53058434475), which ran across midnight, where the tablet is emptied for the new day.
