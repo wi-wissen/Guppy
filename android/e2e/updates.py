@@ -81,7 +81,7 @@ with open(os.path.join(source, "Main.java"), "w", encoding="utf-8") as f:
     f.write(SOURCE)
 answer = adb("install", "-r", build_app(tempfile.mkdtemp(), SERVICE, MANIFEST, source))
 check("the stand-in of the update service is there", "Success" in answer, answer)
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "classroom.json": {"private_key": private}}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}, "classroom.json": {"private_key": private}}, os.environ["GUPPY_APK"])
 until(reset_done, 120)
 
 say("By itself")
